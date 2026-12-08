@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#183c32">
+  <title>电脑样片 · 山形活现</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="screen.css">
+</head>
+<body>
+  <header><div class="nav">
+    <a class="brand" href="./"><img src="mark.svg" alt="">山形活现</a>
+    <span class="division"></span><span class="brand-detail">桂林山水导览</span>
+    <nav><a href="./">实景导览</a><a aria-current="page" href="screen.html">电脑样片</a></nav>
+  </div></header>
+  <main class="screen-main">
+    <div class="intro"><div>
+      <div class="place"><i data-icon="focus"></i>双屏实景测试</div>
+      <h1>象鼻山投屏样片</h1>
+      <p>在电脑上播放，用手机导览页开启相机，对准屏幕中的山体和水月洞。</p>
+    </div></div>
+    <fieldset class="clip-picker" id="clip-picker">
+      <legend>选择测试镜头</legend>
+      <label><input type="radio" name="clip" value="still" checked><span>固定机位</span></label>
+      <label><input type="radio" name="clip" value="zoom"><span>缓慢推近</span></label>
+      <label><input type="radio" name="clip" value="tilt"><span>斜视透视</span></label>
+      <label><input type="radio" name="clip" value="cover"><span>遮挡重现</span></label>
+      <label><input type="radio" name="clip" value="second"><span>实拍对照</span></label>
+    </fieldset>
+    <div class="screen-frame" id="player">
+      <video id="clip" src="assets/scene.mp4" poster="assets/landscape.jpg" autoplay muted playsinline loop aria-label="象鼻山固定机位测试样片"></video>
+      <button class="leave" id="leave" type="button">退出全屏</button>
+    </div>
+    <div class="screen-toolbar">
+      <div class="clip-notes" aria-live="polite">
+        <span id="clip-meta">原机位实拍照片合成 · 6 秒循环</span>
+        <p id="clip-note">水面轻微起伏。保持手机稳定，观察象鼻尖是否贴在水线附近。</p>
+        <p id="second-link" hidden><a href="/?reference=second">打开实拍对照导览</a></p>
+        <p id="play-error" role="alert" hidden></p>
+      </div>
+      <div class="play-controls">
+        <button class="secondary" id="toggle" type="button">播放样片</button>
+        <button class="primary" id="full" type="button"><i data-icon="expand"></i>全屏播放</button>
+      </div>
+    </div>
+    <footer><a href="./">返回导览</a><a href="assets/sources.txt" target="_blank" rel="noopener">摄影 S5A-0043 · CC BY 4.0 · 改编说明</a></footer>
+  </main>
+  <script src="icons.js"></script>
+  <script src="reference-second.js"></script>
+  <script src="screen.js"></script>
+</body>
+</html>

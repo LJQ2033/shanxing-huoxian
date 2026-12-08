@@ -1,0 +1,62 @@
+.view-switch,.landscape-tools button,.landscape-tools select{
+  display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:6px 12px;
+  color:#fffdf1;background:#152b23dc;border:1px solid #ffffff69;border-radius:22px;
+  font-size:14px;line-height:1.2;cursor:pointer;
+}
+.view-switch .icon{width:15px;height:15px}
+.view-switch[hidden],.photo-actions [hidden]{display:none}
+.photo-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding:11px 20px}
+.photo-tools span{font-size:13px;color:var(--muted)}
+dialog.photo-check{width:min(740px,94vw)}
+.photo-check canvas{display:block;width:100%;height:auto;max-width:100%;cursor:crosshair;border-radius:8px}
+.photo-check #point-map{width:min(100%,330px)}
+.photo-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.photo-actions .secondary,.photo-actions .primary{width:auto;white-space:normal}
+.finder-switches{display:flex;align-items:center;gap:6px}
+#ref-control{display:flex;align-items:center;gap:2px;padding:4px 6px 4px 9px;background:#152b23dc;border:1px solid #ffffff69;border-radius:22px;color:#fffdf1;font-size:12px}
+#ref-control[hidden]{display:none}
+#tracking-ref{font:inherit;font-size:13px;max-width:96px;border:0;background:#20392e;color:inherit;padding:4px 0;cursor:pointer}
+@media(max-width:375px){#ref-control{font-size:0;padding:4px}#tracking-ref{max-width:76px}}
+.shutter{
+  position:absolute;right:18px;top:50%;transform:translateY(-50%);
+  width:54px;height:54px;display:grid;place-items:center;border-radius:50%;
+  background:#fffdf2;color:#234737;border:3px solid #2a483bb5;
+  outline:2px solid #fffdf2;box-shadow:0 2px 10px #10221966;
+}
+.shutter .icon{width:21px;height:21px}
+.shutter:active{background:#d6e9ba;transform:translateY(-50%) scale(.94)}
+.shutter:focus-visible{outline:3px solid #f1ce72;outline-offset:4px}
+.landscape-tools{display:none}
+body.finder-open{overflow:hidden}
+.stage.zoomed{border-radius:0}
+.stage.zoomed .shutter{right:max(24px,env(safe-area-inset-right));width:62px;height:62px}
+.stage.zoomed .stage-top{left:max(18px,env(safe-area-inset-left));right:max(18px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top))}
+.stage.zoomed .landscape-tools{position:absolute;display:flex;gap:8px;bottom:max(14px,env(safe-area-inset-bottom));right:max(18px,env(safe-area-inset-right))}
+.stage.zoomed .stage-foot{right:auto;left:max(18px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom))}
+.stage.zoomed .stage-mode{display:none}
+#view-note{position:absolute;bottom:22%;left:50%;transform:translateX(-50%);background:#10291de8;color:white;border-radius:6px;padding:6px 12px;font-size:14px;max-width:80%;text-align:center}
+@media (orientation:portrait){
+  .stage.zoomed{top:0;left:100%;right:auto;bottom:auto;width:100vh;height:100vw;width:100dvh;height:100dvw;transform-origin:0 0;transform:rotate(90deg)}
+}
+dialog.review{width:min(540px,94vw)}
+.review-actions{display:flex;gap:10px;align-items:center}
+.review-actions .secondary{width:auto}
+.review-actions a,.review-actions button{min-height:42px}
+.review img{object-fit:contain;max-height:56dvh}
+@media (max-height:570px) and (orientation:landscape){
+  dialog.review{width:min(780px,95vw);max-height:96dvh}
+  .review .dialog-inner{padding:12px 22px}
+  .review #dialog-body{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(180px,1fr);column-gap:22px;align-content:center;align-items:center}
+  .review #result{grid-column:1;grid-row:1 / 5;max-height:78dvh;margin:0 auto}
+  .review h2,.review .review-actions,.review small{grid-column:2}
+  .review .review-actions{flex-wrap:wrap}
+}
+@media (orientation:portrait){
+  body.finder-open dialog.review{position:fixed;inset:0 auto auto 100%;width:100vh;width:100dvh;height:100vw;height:100dvw;max-width:none;max-height:none;margin:0;border:0;border-radius:0;transform:rotate(90deg);transform-origin:0 0}
+  body.finder-open .review .dialog-inner{height:100%;display:grid;align-items:center;padding:14px max(24px,env(safe-area-inset-top))}
+  body.finder-open .review #dialog-body{display:grid;grid-template-columns:1.65fr 1fr;gap:8px 24px;align-content:center;align-items:center}
+  body.finder-open .review #result{grid-column:1;grid-row:1 / 5;max-height:83vw;margin:0 auto}
+  body.finder-open .review h2,body.finder-open .review-actions,body.finder-open .review small{grid-column:2}
+  body.finder-open .review-actions{flex-wrap:wrap}
+}
+@media (max-width:570px){.shutter{width:44px;height:44px;right:10px}.view-switch{font-size:13px;padding:6px 10px;min-height:34px}}
