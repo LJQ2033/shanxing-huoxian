@@ -1,0 +1,31 @@
+.screen-main{max-width:1200px}
+.screen-main h1{font-size:clamp(32px,4vw,48px)}
+.clip-picker{margin:0 0 16px;padding:0;display:flex;flex-wrap:wrap;gap:8px;border:0;min-width:0}
+.clip-picker legend{margin:0 0 8px;padding:0;font-size:14px;color:var(--muted)}
+.clip-picker label{position:relative;cursor:pointer}
+.clip-picker input{position:absolute;width:1px;height:1px;opacity:0}
+.clip-picker span{display:block;border:1px solid #aebba9;border-radius:30px;padding:8px 16px;font-size:15px}
+.clip-picker input:checked+span{background:var(--green);color:white;border-color:var(--green)}
+.clip-picker input:focus-visible+span{outline:3px solid #b78335;outline-offset:3px}
+.screen-frame{position:relative;border-radius:14px;overflow:hidden;background:#13261e;display:grid;place-items:center}
+.screen-frame video{display:block;width:100%;max-height:63vh;object-fit:contain;aspect-ratio:16/9}
+.screen-frame:fullscreen,.screen-frame.expanded{width:100%;height:100%;background:#0b110e;border-radius:0}
+.screen-frame:fullscreen video,.screen-frame.expanded video{max-height:100%;height:100%;width:100%;object-fit:contain}
+.screen-frame.expanded{position:fixed;inset:0;z-index:99}
+.screen-frame .leave{display:none;position:absolute;right:16px;top:12px;color:white;background:#182e25bb;padding:6px 9px;border-radius:8px}
+.screen-frame.expanded .leave,.screen-frame:fullscreen .leave{display:block}
+.screen-toolbar{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:16px 0;flex-wrap:wrap}
+.clip-notes{flex:1 1 360px}
+.clip-notes span{font-size:14px;color:var(--muted)}
+.clip-notes p{margin:3px 0 0;line-height:1.55}
+#play-error{color:#804b29}
+.play-controls{display:flex;gap:10px}
+.screen-toolbar .secondary{width:auto}
+.screen-main footer{border-top:1px solid var(--line);gap:12px}
+@media(max-width:570px){
+  .clip-picker{gap:5px}.clip-picker span{font-size:14px;padding:7px 10px}.screen-toolbar{gap:12px}
+}
+
+#switch-spot{display:flex;gap:18px;margin:14px 0}
+#switch-spot a{text-decoration:none;font-size:16px;padding:5px 0;border-bottom:2px solid transparent}
+#switch-spot a[aria-current]{border-color:var(--green);font-weight:700}

@@ -1,0 +1,25 @@
+.samples{margin-left:auto;text-decoration:none;font-size:14px;display:flex;align-items:center;gap:6px}
+.river{background:linear-gradient(90deg,#f5f6ed 0%,#f5f6ede8 22%,#f5f6ed0d 72%),url(river.jpg) center 59% /cover}
+.river main{padding-block:clamp(42px,5vw,78px)}
+.river h1{font:600 clamp(38px,4.8vw,68px)/1.24 var(--serif);letter-spacing:.04em;margin:16px 0 30px}
+.river .primary{padding:14px 24px;border-radius:40px}
+#location-note{font-size:14px;margin:14px 0 0;color:#354f42}
+.destinations h2{font:600 28px var(--serif);letter-spacing:.06em;margin:32px 0 18px}
+#spot-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+#spot-list a{display:flex;align-items:flex-end;justify-content:space-between;position:relative;isolation:isolate;overflow:hidden;text-decoration:none;border-radius:16px;aspect-ratio:2.05;color:#fff;padding:clamp(20px,2.2vw,32px)}
+#spot-list img,#spot-list a:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .55s}
+#spot-list a:before{content:"";background:linear-gradient(transparent 35%,#081e18bb);z-index:-1}
+#spot-list a:hover img{transform:scale(1.035)}
+#spot-list h3{font:600 36px/1.2 var(--serif);letter-spacing:.07em;margin:6px 0 0}
+#spot-list small{font-size:14px;letter-spacing:.07em}
+#spot-list span{border:1px solid #fffc;border-radius:50%;display:grid;place-items:center;width:44px;height:44px;font:24px Arial}
+@media(max-width:720px){
+ .river{background-image:linear-gradient(90deg,#f5f6ede6,#f5f6ed55),url(river.jpg);background-position:60% 60%}
+ .river h1{font-size:clamp(29px,8.8vw,42px)}
+ .river main{padding-block:36px}
+ #spot-list{grid-template-columns:1fr;gap:16px}
+ #spot-list a{aspect-ratio:1.95}
+ #spot-list h3{font-size:29px}
+ #location-note{font-size:13px}
+ .destinations h2{margin:23px 0 14px;font-size:23px}
+}

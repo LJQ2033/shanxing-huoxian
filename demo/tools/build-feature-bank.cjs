@@ -7,8 +7,12 @@ const vm=require('node:vm');
 const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
 const cv=require(path.join(root,'vendor/opencv.js'));
-const context=vm.createContext({cv,window:{}});
-for(const name of ['reference-second','extra-references','view-matcher','kaze-core']){
+const spot=process.argv[2]||'xiangbishan';
+if(!/^[a-z0-9-]+$/.test(spot))throw Error('Invalid spot');
+const dir='spots/'+spot+'/';
+const context=vm.createContext({cv});
+context.window=context;
+for(const name of [dir+'content',dir+'recognition/views','tracking/view-matcher','tracking/kaze-core']){
   vm.runInContext(fs.readFileSync(path.join(root,name+'.js'),'utf8'),context);
 }
 const decode=[
@@ -20,7 +24,7 @@ const decode=[
 ].join('\n');
 function build(){
   const refs=[
-    {name:'标准机位',image:'assets/landscape.jpg',transform:[1,0,0,0,1,0,0,0,1]},
+    {name:'标准机位',image:dir+'references/landscape.jpg',transform:[1,0,0,0,1,0,0,0,1]},
     {...context.window.secondReference,name:'江岸机位'},...context.window.extraReferences
   ];
   const meta=[],sections=[];
@@ -41,6 +45,6 @@ function build(){
   const json=Buffer.from(JSON.stringify(meta));
   const header=Buffer.alloc(8+4*Math.ceil(json.length/4),32);
   header.write('SXF1');header.writeUInt32LE(header.length-8,4);json.copy(header,8);
-  fs.writeFileSync(path.join(root,'assets/kaze-bank.bin'),Buffer.concat([header,...sections]));
+  fs.writeFileSync(path.join(root,dir+'recognition/kaze-bank.bin'),Buffer.concat([header,...sections]));
 }
 if(cv.Mat)build();else cv.onRuntimeInitialized=build;
