@@ -1,0 +1,4 @@
+Elephant by Poly by Google
+https://poly.pizza/m/cx0-TiCjDOx
+Creative Commons Attribution 3.0 Unported https://creativecommons.org/licenses/by/3.0/
+Modified for this demo: rounded surfaces, remodeled eyes, adjusted proportions, ears, feet, tusks and trunk, vertex colors and coordinate alignment. Exported as Three.js geometry and GLB.

@@ -58,7 +58,7 @@ async function recoverAcrossPhotos(source,time){
     if(hit&&hit.count>=22&&live&&!locked&&!dialog.open&&ownStream===stream&&geometry===previousCameraGeometry){
       // Install a reference for this snapshot, then require a fresh client-side
       // detection before rendering anything over the current camera frame.
-      addSessionFrame(tracker,frame,hit.matrix,'跨照片匹配 · '+hit.name,'recovery');
+      addSessionFrame(tracker,frame,hit.matrix,'跨照片匹配 · '+hit.name,'recovery',hit.name);
     }
   }catch{/* Lightweight local tracking remains available on low-memory devices. */}
   finally{

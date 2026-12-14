@@ -11,6 +11,15 @@ function getMatcher(){
         const picture=new Image();picture.src=ref.image;await picture.decode();
         bank.add(ref,picture);
       }
+      // Keep the two withheld samples out of automatic upload evaluation.
+      for(const ref of Object.values(previewReferences).filter(v=>v?.cameraOnly&&v.transform)){
+        const picture=new Image();picture.src=ref.image;
+        try{
+          await picture.decode();
+          bank.add(ref,picture);
+          bank.entries.at(-1).cameraOnly=true;
+        }catch{console.warn('无法加载相机参考图',ref.name);}
+      }
       return bank;
     })().catch(error=>{matcherPromise=null;throw error;});
   }
@@ -61,7 +70,7 @@ function frameRegion(matrix){
   const [x,right]=axis(0),[y,bottom]=axis(1);
   return {x,y,width:right-x,height:bottom-y};
 }
-function addSessionFrame(bank,frame,matrix,name,kind='confirmed'){
+function addSessionFrame(bank,frame,matrix,name,kind='confirmed',referenceName){
   const region=frameRegion(matrix);
   if(!Number.isFinite(region.width+region.height)||region.width*frame.width<65||region.height*frame.height<50)throw Error('small region');
   const crop=document.createElement('canvas');
@@ -69,6 +78,7 @@ function addSessionFrame(bank,frame,matrix,name,kind='confirmed'){
   crop.getContext('2d').drawImage(frame,region.x*frame.width,region.y*frame.height,crop.width,crop.height,0,0,crop.width,crop.height);
   const toCrop=[1/region.width,0,-region.x/region.width,0,1/region.height,-region.y/region.height,0,0,1];
   bank.add({name,transform:composeHomographies(toCrop,matrix)},crop,kind);
+  if(referenceName)sessionViews.set(name,referenceName);
   if(live)startTracking(bank);
   pose=null;lastSeen=lastSample=0;seenOnce=false;updateLock(false);
 }
@@ -85,7 +95,10 @@ async function testFrame(frame){
   panel.insertBefore(canvas,controls);
   const mark=$('mark-points'),undo=$('undo-point'),strong=$('strong-match');
   let matrix=null,sourceName='',marking=false,points=[],bank,marks=landmarks;
-  function show(result,label){
+  let matchedView='';
+  function show(result,label,view=''){
+    matchedView=view;
+    if(spot.id==='xiangbishan'&&!live)accept.textContent='确认贴合并预览大象';
     matrix=result;sourceName=label;accept.hidden=!matrix;
     drawCheck(canvas,frame,matrix,points);
   }
@@ -100,7 +113,7 @@ async function testFrame(frame){
       const ratio=Math.min(1,side/Math.max(frame.width,frame.height));
       const w=Math.round(frame.width*ratio),h=Math.round(frame.height*ratio);
       const analysis=bank.entries[0].tracker.extract(frame,w,h,700);
-      for(const e of bank.entries.filter(e=>!e.session)){
+      for(const e of bank.entries.filter(e=>!e.session&&!e.cameraOnly)){
         if(!current())return;
         const hit=e.tracker.matchFeatures(analysis,w,h);
         if(!hit||hit.count<20)continue;
@@ -114,7 +127,7 @@ async function testFrame(frame){
     if(!current())return;
     [best,runner]=[...byView.values()].sort((a,b)=>b.count-a.count);
     if(best&&!(runner&&runner.count>.82*best.count&&poseDistance(best.matrix,runner.matrix)>.075)){
-      show(best.matrix,'已确认的照片');status.textContent='浏览器匹配到'+best.name+'。请核对金线是否沿着'+content.features+'，再决定是否采用。';
+      show(best.matrix,'已确认的照片',best.name);status.textContent='浏览器匹配到'+best.name+'。请核对金线是否沿着'+content.features+'，再决定是否采用。';
     }else{status.textContent='当前参考机位无法可靠对齐这张照片。可增强比对，或手动标点。';}
     mark.disabled=strong.disabled=false;
   }catch{if(current())status.textContent='参考图未能加载。请刷新网页重试。';return;}
@@ -124,7 +137,7 @@ async function testFrame(frame){
     try{
       const data=await detailMatch(frame,()=>current()&&!marking);if(!current()||marking)return;
       if(data&&Array.isArray(data.matrix)&&data.matrix.length===9&&data.matrix.every(Number.isFinite)){
-        show(data.matrix,'增强比对后确认的照片');status.textContent='增强匹配到'+data.name+'。请核对金线与'+content.features+'；换机位后，远处山脊可能仍有偏差。';
+        show(data.matrix,'增强比对后确认的照片',data.name);status.textContent='增强匹配到'+data.name+'。请核对金线与'+content.features+'；换机位后，远处山脊可能仍有偏差。';
       }else{show(null,'');status.textContent='增强比对仍未找到可靠位置。可手动标点，或更换观景角度。';}
     }catch{if(current()&&!marking)status.textContent='此设备暂时无法完成增强比对。可手动标点，或换一个观景角度。';}
     finally{if(current()){strong.disabled=false;accept.hidden=!matrix;}}
@@ -154,12 +167,18 @@ async function testFrame(frame){
     if(points.length<3){drawCheck(canvas,frame,null,points);advice();return;}
     const mapped=affineThrough(points,marks);
     if(Math.abs(mapped[0]*mapped[4]-mapped[1]*mapped[3])<.045){points.pop();drawCheck(canvas,frame,null,points);status.textContent='三点太近或接近一条线，请重新点第三处地标。';return;}
-    show(mapped,'手动三点校准');status.textContent=marks===archMarks?content.localGuide.advice:'这是手动估计的轮廓。若金线偏离山形，请撤销重选或换图。';
+    show(mapped,'手动三点校准',primaryReference.name);status.textContent=marks===archMarks?content.localGuide.advice:'这是手动估计的轮廓。若金线偏离山形，请撤销重选或换图。';
   };
   undo.onclick=()=>{points.pop();show(null,'');advice();};
   accept.onclick=()=>{
     try{
-      addSessionFrame(bank,frame,matrix,sourceName);
+      addSessionFrame(bank,frame,matrix,sourceName,'confirmed',matchedView);
+      if(!live&&rockOverlay&&previewMatchedPhoto(frame,matrix,matchedView)){
+        dialog.close();
+        $('elephant-enabled').checked=true;
+        setMode('shape');
+        return;
+      }
       dialog.close();
       message(live?'':'这张照片已加入本次跟踪。可开启相机拍摄这张照片，刷新页面后清除。');
     }catch{status.textContent='山体可用区域太小，请让山体占据更多画面。';}
@@ -178,3 +197,31 @@ $('align-live').onclick=()=>{
   if(!live||!feed.videoWidth)return;
   testFrame(snapshot(cameraSource()));
 };
+
+if(spot.id==='xiangbishan'){
+  const picker=document.createElement('select');
+  picker.id='sample-test';
+  picker.setAttribute('aria-label','选择实拍照片测试识别');
+  picker.add(new Option('选择实拍测试（15 张）',''));
+  function addGroup(label,refs){
+    const group=document.createElement('optgroup');
+    group.label=label;
+    for(const ref of refs)group.append(new Option(ref.name,ref.image));
+    picker.append(group);
+  }
+  addGroup('独立测试（照片比对时排除）',[
+    {name:'独立实拍 · CN GUI-ELEF',image:spotRoot+'test-photos/extra-03.jpg'},
+    {name:'独立实拍 · Colina',image:spotRoot+'test-photos/extra-04.jpg'}
+  ]);
+  addGroup('参考库内实拍',[{...primaryReference,name:'原固定机位'},{...window.secondReference,name:'江岸机位'},...window.extraReferences]);
+  $('test-photo').after(picker);
+  picker.onchange=async()=>{
+    if(!picker.value)return;
+    picker.disabled=true;
+    try{
+      const photo=new Image();photo.src=picker.value;await photo.decode();
+      await testFrame(snapshot(photo));
+    }catch{message('测试照片加载失败，请重试。');}
+    finally{picker.value='';picker.disabled=false;}
+  };
+}

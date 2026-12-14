@@ -53,3 +53,6 @@ https://creativecommons.org/licenses/by/4.0/
 
 bank-6.jpg — S5A-0043 https://commons.wikimedia.org/wiki/File:(CHN-Guangxi)_Elephant_Trunk_Hill_2024-11-25_-_6.jpg
 https://creativecommons.org/licenses/by/4.0/
+
+写实试摆模型：Grab3D Elephant，CC0 1.0。https://grab3d.com/models/animals/elephant/
+试摆版本已简化网格并缩小颜色贴图。

@@ -52,7 +52,7 @@ async function startPage(){
   if(requested&&requested!==spot.id){location.replace('./');return;}
   const screening=!!document.getElementById('clip');
   document.title=spot.name+(screening?'投屏样片':'')+' · 山形活现';
-  await Promise.all([loadScript('shared/icons.js'),loadScript(spotRoot+'content.js'),
+  await Promise.all([loadScript('shared/icons.js'),loadScript(spotRoot+'content.js?v=2'),
     loadScript(spotRoot+'recognition/views.js')]);
   if(screening){
     prepareScreen();
@@ -61,9 +61,11 @@ async function startPage(){
     prepareGuide();
     await Promise.all(['vendor/three.min.js','vendor/qrcode.js','vendor/jsfeat.min.js',
       spotRoot+'animation/model.js','tracking/tracker.js','tracking/view-matcher.js',
-      'tracking/live.js','tracking/detail-match.js'].map(loadScript));
-    await loadScript('shared/app.js');
-    await loadScript('tracking/photo-test.js');
+      'tracking/live.js?v=5','tracking/detail-match.js?v=2'].map(loadScript));
+    if(spot.id==='xiangbishan')await loadScript(spotRoot+'cameras.js?v=3');
+    if(spot.id==='xiangbishan')await Promise.all(['elephant-trial.js?v=9','rock-bank.js','photo-poses.js?v=3','outline-guides.js','rock-overlay.js?v=7'].map(n=>loadScript(spotRoot+'animation/'+n)));
+    await loadScript('shared/app.js?v=11');
+    await loadScript('tracking/photo-test.js?v=4');
   }
   document.body.hidden=false;
 }

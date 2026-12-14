@@ -72,25 +72,97 @@ function message(s){
   $('view-note').hidden=!s||!stage.classList.contains('zoomed');$('view-note').textContent=s;
 }
 
-let activeReference=primaryReference;
+const previewReferences={primary:primaryReference,second:window.secondReference};
+const sideView=window.extraReferences?.find(ref=>ref.image===spotRoot+'references/side.jpg');
+if(spot.id==='xiangbishan'&&sideView){
+  previewReferences.side=sideView;
+  const picker=$('tracking-ref');
+  for(const ref of window.extraReferences){
+    if(ref===sideView)continue;
+    const key=ref.image.split('/').pop().replace('.jpg','');
+    previewReferences[key]=ref;picker.add(new Option(ref.name,key));
+  }
+  for(const [key,name] of [['extra-03','独立实拍 · CN GUI-ELEF'],['extra-04','独立实拍 · Colina']]){
+    previewReferences[key]={name,image:spotRoot+'test-photos/'+key+'.jpg',
+      transform:window.photoPoses?.[key+'.jpg']?.regionTransform,cameraOnly:true};
+    picker.add(new Option(name,key));
+  }
+  $('shot-info').hidden=false;
+  for(const [id,step] of [['shot-prev',-1],['shot-next',1]]){
+    $(id).onclick=()=>{
+      if(busy||live)return;
+      picker.selectedIndex=(picker.selectedIndex+step+picker.length)%picker.length;
+      selectReference(picker.value);
+    };
+  }
+  for(const [key,name] of [['tilt','斜视移动测试'],['cover','遮挡恢复测试'],['zoom','推近测试']]){
+    previewReferences[key]={...primaryReference,video:spotRoot+'samples/'+content.samples[key].file,replay:true};
+    picker.add(new Option(name,key));
+  }
+  picker.prepend(new Option('标准机位 · 洞口通透','side'));
+  picker.querySelector('[value="primary"]').textContent='原固定机位';
+}
+const defaultPreview=previewReferences.side?'side':'primary';
+const requestedView=new URLSearchParams(location.search).get('reference');
+let previewKey=Object.hasOwn(previewReferences,requestedView)&&previewReferences[requestedView]?requestedView:defaultPreview;
+let activeReference=previewReferences[previewKey];
 function phoneEntry(){
   const url=new URL(spotUrl(spot),config.phoneUrl);
-  if(activeReference!==primaryReference)url.searchParams.set('reference','second');
+  if(previewKey!==defaultPreview&&!activeReference.upload)url.searchParams.set('reference',previewKey);
   else url.searchParams.delete('reference');
   return url.href;
 }
-let img=new Image();img.src=primaryReference.image;
+let img=new Image();img.src=activeReference.image;
 const sample=document.createElement('video'), feed=document.createElement('video');
 for(const v of [sample,feed]){v.playsInline=true;v.muted=true;v.setAttribute('playsinline','');}
-sample.loop=true;if(content.animatedSample)sample.src=primaryReference.video;sample.preload='auto';sample.play().catch(()=>{});
+sample.loop=true;if(content.animatedSample&&activeReference.video)sample.src=activeReference.video;sample.preload='auto';sample.play().catch(()=>{});
+let replayTracker=null, replayTime=-Infinity, lastMatched=-Infinity, replayHit=null, replaySource='';
+function motionPose(ref,source,now,matrix){
+  if(!replayTracker||replaySource!==ref.video){
+    replayTracker=new LandscapeTracker(img,rockRegion(identityH));
+    replaySource=ref.video;replayTime=-Infinity;replayHit=null;
+  }
+  if(now-replayTime>=40){
+    const w=500,h=281;
+    const hit=replayTracker.locate(source,w,h);
+    replayTime=now;
+    if(hit&&hit.count>=12){
+      lastMatched=now;
+      replayHit=composeHomographies([1/w,0,0,0,1/h,0,0,0,1],hit.matrix);
+    }else if(now-lastMatched>100)replayHit=null;
+  }
+  return replayHit?composeHomographies(matrix,replayHit):null;
+}
+let liveReferenceName='',rockOverlay;
+const sessionViews=new Map();
+function resolveView(name){
+  const key=sessionViews.get(name)||name;
+  if(key==='江岸机位')return window.secondReference;
+  return Object.values(previewReferences).find(v=>v?.name===key&&!v.upload&&!v.replay);
+}
+function previewMatchedPhoto(frame,matrix,referenceName){
+  const ref=resolveView(referenceName);
+  if(!ref||!window.photoPoses?.[ref.image.split('/').pop()])return false;
+  const inv=new THREE.Matrix3().set(...(ref.transform||identityH)).invert().transpose().toArray();
+  const picker=$('tracking-ref');
+  if(!previewReferences.upload)picker.add(new Option('本次照片','upload'));
+  previewReferences.upload={...ref,video:null,upload:true,frame,
+    registration:composeHomographies(matrix,inv),label:referenceName};
+  picker.value='upload';
+  selectReference('upload');
+  return true;
+}
 let renderer,model,anchor,world,cam,tracker,live=false,stream=null,busy=false,lastSeen=0,lastSample=0,pose=null,locked=false,mode='original',start=0,seenOnce=false;
-let frameWidth=0,frameHeight=0;
+let frameWidth=0,frameHeight=0,elephantTrial=null;
 try{
   renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
   renderer.setClearColor(0,0);$('three').append(renderer.domElement);
   world=new THREE.Scene();cam=new THREE.PerspectiveCamera(48,1,.01,100);
+  rockOverlay=window.createRockOverlay?.(THREE);
   model=createMountainModel(THREE);model.group.scale.z=.53;
+
   anchor=new THREE.Group();anchor.matrixAutoUpdate=false;anchor.add(model.group);world.add(anchor);
+  if(window.createElephantTrial)elephantTrial=createElephantTrial(THREE,anchor,model.group);
 }catch(err){message('当前浏览器未能启动三维渲染。请开启浏览器硬件加速，或用手机 Safari / Chrome 体验显形。');}
 function setMode(next){
   if(next!=='original'&&!model){message('此设备未启动三维渲染，请在支持 WebGL 的浏览器中重试。');return;}
@@ -191,26 +263,32 @@ function updateLock(ok){
 }
 function setCaption(){
   if(live){$('stage-caption').textContent=spot.name+' · 自动比对机位';return;}
+  if(window.shotGeometry){
+    $('stage-caption').textContent=$('tracking-ref').selectedOptions[0].textContent+' · 象鼻山';
+    return;
+  }
+  if(previewKey==='side'){$('stage-caption').textContent='标准机位 · 侧看水月洞';return;}
   $('stage-caption').textContent=activeReference===primaryReference
     ? (live?'模拟景点 · 桂林'+spot.name:'固定视角 · 桂林'+spot.name)
     : '实拍对照 · 桂林'+spot.name;
 }
 async function selectReference(key){
-  const next=key==='second'?window.secondReference:primaryReference;
+  const next=previewReferences[key];
   if(!next||next===activeReference||busy||live)return;
   busy=true;$('tracking-ref').disabled=$('camera').disabled=$('view-camera').disabled=true;
   try{
-    const photo=new Image();photo.src=next.image;await photo.decode();
-    img=photo;activeReference=next;
+    const photo=new Image();photo.src=next.upload?next.frame.toDataURL('image/png'):next.image;await photo.decode();
+    img=photo;activeReference=next;previewKey=key;
+    if(rockOverlay){start=performance.now();replaySource='';}
     hasFrame=false;pose=null;lastSeen=lastSample=0;seenOnce=false;updateLock(false);
-    if(content.animatedSample){sample.src=next.video;sample.load();}
+    if(content.animatedSample){if(next.video)sample.src=next.video;else sample.removeAttribute('src');sample.load();}
     if(!live)sample.play().catch(()=>{});
     $('reset-adjust').click();setCaption();message('');
     const url=new URL(location.href);
-    if(key==='second')url.searchParams.set('reference','second');else url.searchParams.delete('reference');
+    if(key!==defaultPreview&&!next.upload)url.searchParams.set('reference',key);else url.searchParams.delete('reference');
     history.replaceState(null,'',url);
   }catch{
-    $('tracking-ref').value=activeReference===primaryReference?'primary':'second';
+    $('tracking-ref').value=previewKey;
     message('样片参考图读取失败，请刷新后重试。');
   }finally{busy=false;$('tracking-ref').disabled=$('camera').disabled=$('view-camera').disabled=false;}
 }
@@ -247,7 +325,7 @@ function draw(t){
     frameWidth=base.width=w;frameHeight=base.height=h;
     if(renderer){renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
   }
-  const source=live?cameraSource():content.animatedSample&&sample.readyState>=2?sample:img;
+  const source=live?cameraSource():content.animatedSample&&activeReference.video&&sample.readyState>=2?sample:img;
   const sw=source.videoWidth||source.naturalWidth||source.width,sh=source.videoHeight||source.naturalHeight||source.height;
   if(!sw||!sh)return;
   const region=fit(w,h,sw,sh);
@@ -266,11 +344,49 @@ function draw(t){
     }
     if(!locked)recoverAcrossPhotos(source,t);
   }
+  if(!live&&activeReference.upload)matrix=composeHomographies(matrix,activeReference.registration);
+  const replay=!live&&activeReference.replay;
+  const detected=replay?(source===sample&&img.complete&&img.naturalWidth?motionPose(activeReference,source,t,matrix):null):matrix;
+  if(replay&&detected)matrix=detected;
   if(renderer){
-    anchor.visible=!live||locked;
+    const photoKey=activeReference.image.split('/').pop();
+    const shot=window.shotGeometry?.shots[photoKey];
+    const registered=window.photoPoses?.[photoKey];
+    const shotPreview=!live&&!!window.shotGeometry;
+    anchor.visible=live?locked:replay?!!detected:!shotPreview||!!shot||!!registered;
+    if(window.shotGeometry){
+      $('shot-info').hidden=live;
+      const format=v=>v.map(n=>(Math.abs(n)<.005?0:n).toFixed(2)).join(', ');
+      let info=shot?'相机 XYZ ('+format(shot.center)+')':'此样片未恢复相机位置，无法投放大象';
+      const contour=window.rockBank?.[photoKey];
+      const entry=contour || registered;
+      if(replay)info=detected?'视频跟踪中 · '+$('tracking-ref').selectedOptions[0].textContent:'等待山体重新出现';
+      else if(entry&&(mode==='outline'||(mode==='shape'&&$('elephant-enabled').checked))){
+        const eye=new THREE.Vector3().applyMatrix4(new THREE.Matrix4().set(...entry.matrix).invert());
+        info=(contour?'多视角描边':'参考轮廓')+' · 相机 XYZ ('+format(eye.toArray())+') · 大象基准 (0, 0, 0) · 模型局部坐标';
+      }
+      if(registered?.manual)info='对岸全景 · 手动标定，未恢复真实机位';
+      if(activeReference.upload)info='照片匹配 · '+activeReference.label+' · 参考机位估算'+(registered?.manual?'（手动标定）':'');
+      if($('shot-coords').textContent!==info)$('shot-coords').textContent=info;
+    }
+    stage.classList.toggle('rock-active',!!rockOverlay&&mode!=='original');
     if(anchor.visible){
-      const calibrated=!live&&activeReference.transform?composeHomographies(matrix,activeReference.transform):matrix;
-      applyPose(calibrated,w,h,16/9);model.update(Math.min(1,(t-start)/2600),mode);
+      const ref=live?resolveView(liveReferenceName):activeReference;
+      const showingElephant=mode==='shape'&&$('elephant-enabled')?.checked;
+      // A projected 2D outline can use the full homography. A 3D animal cannot.
+      if(!(rockOverlay&&showingElephant)){
+        const calibrated=!live&&activeReference.transform?composeHomographies(matrix,activeReference.transform):matrix;
+        applyPose(calibrated,w,h,16/9);
+      }
+      const rock=rockOverlay && (mode==='outline'||$('elephant-enabled').checked)
+        ?rockOverlay.update(sceneCtx,ref,matrix,live,t,(t-start)/1000,mode,elephantTrial?.mesh):null;
+      const showingTrial=elephantTrial?.update(mode,rock);
+      if(rock){
+        if(!rock.reliable){anchor.visible=false;if(replay)$('shot-coords').textContent='洞口暂不可见';}
+        if(showingTrial&&rock.reliable)rock.place(anchor,cam);
+      }
+      model.update(Math.min(1,(t-start)/2600),showingTrial||rock?'original':mode);
+
     }
     renderer.render(world,cam);
   }
@@ -280,9 +396,8 @@ requestAnimationFrame(draw);
 if(window.secondReference){
   $('ref-control').hidden=false;
   $('tracking-ref').onchange=e=>selectReference(e.target.value);
-  if(new URLSearchParams(location.search).get('reference')==='second'){
-    $('tracking-ref').value='second';selectReference('second');
-  }
+  $('tracking-ref').value=previewKey;
+  setCaption();
 }
 $('capture').onclick=()=>{
   if(!hasFrame||busy){message('画面正在加载，请稍后再拍。');return;}

@@ -83,3 +83,11 @@ dialog.review{width:min(540px,94vw)}
   body.finder-open .review-actions{flex-wrap:wrap}
 }
 @media (max-width:570px){.shutter{width:44px;height:44px;right:10px}.view-switch{font-size:13px;padding:6px 10px;min-height:34px}}
+
+#elephant-controls {position:absolute;z-index:5;top:54px;right:12px;background:#172e29ec;color:white;border-radius:10px;padding:7px 12px;font-size:14px;max-width:205px;max-height:calc(100% - 104px);overflow-y:auto}
+#elephant-controls summary {cursor:pointer}
+#elephant-controls label {display:block;margin-top:8px}
+#elephant-controls input[type=range] {width:100%;accent-color:#a8d7b6;touch-action:pan-y}
+#elephant-reset {border:1px solid #8ea89c;border-radius:5px;background:transparent;color:white;padding:3px 7px}
+#elephant-controls output {float:right;font-variant-numeric:tabular-nums}
+#elephant-load {display:block}

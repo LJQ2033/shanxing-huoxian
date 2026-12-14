@@ -19,7 +19,7 @@ const samples = {
   cover: {file:'scene-occlusion.mp4', title:'遮挡重现', note:'遮挡从左侧扫入，第 2 至 3.5 秒覆盖整幅山体。观察形象是否在完全遮挡后隐去、画面恢复时重新出现。'},
   second: {file:'scene-second.mp4', title:'实拍对照', note:'切换到另一张同侧实拍。手机相机会自动匹配参考机位，观察镜头重新对准时的贴合效果。'}
 };
-const credits='<h2>素材与讲解来源</h2><p>投屏样片采用 S5A-0043 的摄影作品（CC BY 4.0）。机位参考图还使用了螺钉于 2003 年拍摄的象鼻山照片（CC BY-SA 3.0）。</p><a href="spots/xiangbishan/sources.txt" target="_blank" rel="noopener">摄影原作、许可与改编说明</a><p>讲解依据象山景区公开资料编写，由本地中文语音合成。象形模型为本次导览制作。</p><a href="https://m.glljsh.com/zh" target="_blank" rel="noopener">桂林两江四湖 · 象山景区</a>';
+const credits='<h2>素材与讲解来源</h2><p>投屏样片采用 S5A-0043 的摄影作品（CC BY 4.0）。机位参考图还使用了螺钉于 2003 年拍摄的象鼻山照片（CC BY-SA 3.0）。</p><a href="spots/xiangbishan/sources.txt" target="_blank" rel="noopener">摄影原作、许可与改编说明</a><p>讲解依据象山景区公开资料编写，由本地中文语音合成。</p><p>卡通象改编自 Poly by Google 的 <a href="https://poly.pizza/m/cx0-TiCjDOx" target="_blank" rel="noopener">Elephant</a>（<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>），调整了造型、配色与模型坐标。</p><a href="https://m.glljsh.com/zh" target="_blank" rel="noopener">桂林两江四湖 · 象山景区</a>';
 
 window.content={
   cues,landmarks,archMarks,paths:[archLine,ridge],hillOutline,samples,credits,
