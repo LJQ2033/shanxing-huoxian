@@ -54,7 +54,7 @@ function applyTracking(result,width,geometry){
 }
 function requestTracking(source,width,height,time,geometry){
   if(dialog.open)return;
-  if(locked&&pose&&window.createRockOverlay&&typeof jsfeat!=='undefined'&&jsfeat.optical_flow_lk){
+  if(locked&&pose&&typeof jsfeat!=='undefined'&&jsfeat.optical_flow_lk){
     hillFlow??=createHillFlow();
     const motion=hillFlow.sample(source,width,height,time,geometry);
     if(motion){

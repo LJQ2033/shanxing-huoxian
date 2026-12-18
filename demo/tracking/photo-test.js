@@ -98,7 +98,7 @@ async function testFrame(frame){
   let matchedView='';
   function show(result,label,view=''){
     matchedView=view;
-    if(spot.id==='xiangbishan'&&!live)accept.textContent='确认贴合并预览大象';
+    if(!live)accept.textContent='确认贴合并预览';
     matrix=result;sourceName=label;accept.hidden=!matrix;
     drawCheck(canvas,frame,matrix,points);
   }
@@ -173,10 +173,9 @@ async function testFrame(frame){
   accept.onclick=()=>{
     try{
       addSessionFrame(bank,frame,matrix,sourceName,'confirmed',matchedView);
-      if(!live&&rockOverlay&&previewMatchedPhoto(frame,matrix,matchedView)){
+      if(!live&&previewMatchedPhoto(frame,matrix,matchedView)){
         dialog.close();
-        $('elephant-enabled').checked=true;
-        setMode('shape');
+        setMode(mode==='original'?'shape':mode);
         return;
       }
       dialog.close();

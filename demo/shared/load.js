@@ -20,7 +20,7 @@ function prepareGuide(){
   document.querySelector('#base').ariaLabel=spot.name+'取景画面';
   document.querySelector('#guide-title').textContent='从实景里寻找'+content.subject;
   document.querySelector('#stage-caption').textContent='固定视角 · 桂林'+spot.name;
-  document.querySelector('.photo-tools span').textContent='可使用相册中其他机位的'+spot.name+'照片';
+  document.querySelector('#test-photo ~ span').textContent='可使用相册中其他机位的'+spot.name+'照片';
   document.querySelector('.audio-card p').textContent=content.intro;
   document.querySelector('.mini-post b').textContent=spot.title;
   document.querySelector('.mini-post img').src=primaryReference.image;
@@ -60,12 +60,16 @@ async function startPage(){
   }else{
     prepareGuide();
     await Promise.all(['vendor/three.min.js','vendor/qrcode.js','vendor/jsfeat.min.js',
-      spotRoot+'animation/model.js','tracking/tracker.js','tracking/view-matcher.js',
-      'tracking/live.js?v=5','tracking/detail-match.js?v=2'].map(loadScript));
-    if(spot.id==='xiangbishan')await loadScript(spotRoot+'cameras.js?v=3');
-    if(spot.id==='xiangbishan')await Promise.all(['elephant-trial.js?v=9','rock-bank.js','photo-poses.js?v=3','outline-guides.js','rock-overlay.js?v=7'].map(n=>loadScript(spotRoot+'animation/'+n)));
-    await loadScript('shared/app.js?v=11');
-    await loadScript('tracking/photo-test.js?v=4');
+      spotRoot+'animation/model.js',spotRoot+'animation/illustration.js','shared/painting.js',
+      'tracking/tracker.js','tracking/view-matcher.js','tracking/live.js','tracking/detail-match.js'].map(loadScript));
+    if(content.spatial){
+      try{
+        await Promise.all(content.spatial.scripts.map(n=>loadScript(spotRoot+n)));
+      }catch{content.spatial.bind=null;}
+    }
+    await loadScript('shared/app.js');
+    await loadScript('tracking/photo-test.js');
+    await loadScript('shared/postcard.js');
   }
   document.body.hidden=false;
 }

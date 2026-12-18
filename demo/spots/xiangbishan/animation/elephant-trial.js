@@ -1,6 +1,4 @@
 window.createElephantTrial = function (THREE, anchor, original) {
-  const panel = document.getElementById('elephant-controls');
-  const enabled = document.getElementById('elephant-enabled');
   const yaw = document.getElementById('elephant-yaw');
   const size = document.getElementById('elephant-size');
   const horizontal = document.getElementById('elephant-x');
@@ -19,8 +17,6 @@ window.createElephantTrial = function (THREE, anchor, original) {
   const picker = document.getElementById('elephant-style');
   const choices = new Map();
   let elephant, pending, calibrated=false;
-  picker.hidden = false;
-  document.querySelector('.view-tools .mode-title').hidden = true;
   const requested = new URL(location.href).searchParams.get('elephant');
   picker.value = ['cartoon','real'].includes(requested) ? requested : 'hunyuan';
 
@@ -96,12 +92,11 @@ window.createElephantTrial = function (THREE, anchor, original) {
     elephant.rotation.y = THREE.MathUtils.degToRad(Number(yaw.value) - 90);
   }
   async function activate() {
-    for (const control of [...sliders, reset]) control.disabled = !enabled.checked;
+    if (pending) return;
     status.textContent = '';
-    if (!enabled.checked) return;
-    if (mode !== 'shape') setMode('shape');
     const style=picker.value;
     if (elephant?.name === style) return;
+    for (const control of [...sliders, reset]) control.disabled = false;
     status.textContent = '正在载入模型…';
     picker.disabled = true;
     try {
@@ -113,6 +108,7 @@ window.createElephantTrial = function (THREE, anchor, original) {
       elephant.name=style;
       placement.add(elephant);
       applyPlacement();
+      if(mode==='spatial')start=performance.now();
       const url=new URL(location.href);
       if(style!=='hunyuan') url.searchParams.set('elephant',style);
       else url.searchParams.delete('elephant');
@@ -121,28 +117,33 @@ window.createElephantTrial = function (THREE, anchor, original) {
     } catch {
       if(elephant) picker.value=elephant.name;
       else {
-        enabled.checked=false;
+        if(mode==='spatial')setMode('shape');
         for(const control of [...sliders,reset]) control.disabled=true;
       }
       status.textContent = '模型加载失败，请重试。';
-      message(status.textContent);
+      if(mode==='shape'||mode==='spatial')message(status.textContent);
     } finally {
       pending=null;
       picker.disabled=false;
     }
   }
-  picker.onchange=()=>{enabled.checked=true;activate();};
+  picker.onchange=activate;
   for (const input of sliders) input.oninput = applyPlacement;
   reset.onclick = () => {
     for (const input of sliders) input.value = input.defaultValue;
     applyPlacement();
   };
-  enabled.onchange = activate;
-  panel.hidden = false;
-  panel.open = false;
-  enabled.checked = true;
-  queueMicrotask(activate);
-  return { get mesh(){return elephant;}, update(mode,rock) {
+  return {
+    requested:!!requested,
+    get mesh(){return elephant;},
+    get credit(){return elephant?.name==='cartoon'?'Elephant · Poly by Google · CC BY 3.0 · 改编':'';},
+    showControls(visible){
+      const panel=document.getElementById('elephant-controls');
+      panel.hidden=!visible;
+      if(!visible)panel.open=false;
+    },
+    share(url){url.searchParams.set('elephant',picker.value);},
+    activate, update(mode,rock) {
     if(calibrated!==Boolean(rock)){
       calibrated=Boolean(rock);
       applyPlacement();
@@ -157,8 +158,7 @@ window.createElephantTrial = function (THREE, anchor, original) {
       elephant.material.color.setScalar(rock ? 2.35 : 1);
       elephant.material.emissive.setHex(rock ? 0x252322 : 0);
     }
-    if (mode === 'shape' && enabled.checked && !elephant && !pending) activate();
-    placement.visible = Boolean(elephant && enabled.checked && mode === 'shape');
+    placement.visible = Boolean(elephant && mode === 'spatial' && rock?.reliable);
     placement.position.copy(original.position);
     placement.scale.setScalar(original.scale.x);
     return placement.visible;

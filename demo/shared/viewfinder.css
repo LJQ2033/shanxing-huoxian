@@ -61,26 +61,8 @@ body.finder-open{overflow:hidden}
 @media (orientation:portrait){
   .stage.zoomed{top:0;left:100%;right:auto;bottom:auto;width:100vh;height:100vw;width:100dvh;height:100dvw;transform-origin:0 0;transform:rotate(90deg)}
 }
-dialog.review{width:min(540px,94vw)}
-.review-actions{display:flex;gap:10px;align-items:center}
-.review-actions .secondary{width:auto}
-.review-actions a,.review-actions button{min-height:42px}
-.review img{object-fit:contain;max-height:56dvh}
-@media (max-height:570px) and (orientation:landscape){
-  dialog.review{width:min(780px,95vw);max-height:96dvh}
-  .review .dialog-inner{padding:12px 22px}
-  .review #dialog-body{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(180px,1fr);column-gap:22px;align-content:center;align-items:center}
-  .review #result{grid-column:1;grid-row:1 / 5;max-height:78dvh;margin:0 auto}
-  .review h2,.review .review-actions,.review small{grid-column:2}
-  .review .review-actions{flex-wrap:wrap}
-}
 @media (orientation:portrait){
-  body.finder-open dialog.review{position:fixed;inset:0 auto auto 100%;width:100vh;width:100dvh;height:100vw;height:100dvw;max-width:none;max-height:none;margin:0;border:0;border-radius:0;transform:rotate(90deg);transform-origin:0 0}
-  body.finder-open .review .dialog-inner{height:100%;display:grid;align-items:center;padding:14px max(24px,env(safe-area-inset-top))}
-  body.finder-open .review #dialog-body{display:grid;grid-template-columns:1.65fr 1fr;gap:8px 24px;align-content:center;align-items:center}
-  body.finder-open .review #result{grid-column:1;grid-row:1 / 5;max-height:83vw;margin:0 auto}
-  body.finder-open .review h2,body.finder-open .review-actions,body.finder-open .review small{grid-column:2}
-  body.finder-open .review-actions{flex-wrap:wrap}
+  body.finder-open dialog.review{position:fixed;inset:0 auto auto 100%;width:100dvh;height:100dvw;max-width:none;max-height:none;margin:0;border:0;border-radius:0;transform:rotate(90deg);transform-origin:0 0}
 }
 @media (max-width:570px){.shutter{width:44px;height:44px;right:10px}.view-switch{font-size:13px;padding:6px 10px;min-height:34px}}
 

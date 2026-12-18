@@ -16,6 +16,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from postcard_ai import MAX_BODY, PostcardError, PostcardService, configuration
+
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -78,6 +80,28 @@ def create_tls(address):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def do_POST(self):
+        self.byte_count = None
+        self.close_connection = True
+        try:
+            if self.server.certificate_only or self.path != "/api/postcard":
+                raise PostcardError("没有这个接口", 404)
+            if (self.headers.get("Origin") not in self.server.origins or
+                    self.headers.get_content_type() != "application/json"):
+                raise PostcardError("请从本机导览页发起生成", 403)
+            length = int(self.headers.get("Content-Length", 0))
+            if not 0 < length <= MAX_BODY:
+                raise PostcardError("照片过大，请换一张照片", 413)
+            self.connection.settimeout(20)
+            image = self.server.postcards.generate(json.loads(self.rfile.read(length)))
+            kind = "image/png" if image.startswith(b"\x89PNG") else "image/jpeg" if image.startswith(b"\xff\xd8") else "image/webp"
+            output = self.send_bytes(image, kind)
+        except (ValueError, TimeoutError, RecursionError):
+            output = self.send_bytes(b'{"error":"Invalid request"}', "application/json", 400)
+        except PostcardError as exc:
+            output = self.send_bytes(json.dumps({"error": str(exc)}).encode(), "application/json", exc.status)
+        self.copyfile(output, self.wfile)
+
     def send_head(self):
         self.byte_count = None
         parsed = unquote(urlsplit(self.path).path)
@@ -88,6 +112,9 @@ class Handler(SimpleHTTPRequestHandler):
         if self.server.certificate_only:
             self.send_error(404)
             return None
+        if parsed == "/api/postcard/status":
+            status = {"enabled": bool(self.server.postcards.key)}
+            return self.send_bytes(json.dumps(status).encode(), "application/json")
         target = (ROOT / (parsed.lstrip("/") or "index.html")).resolve()
         if not target.is_relative_to(ROOT) or target.suffix.lower() not in WEB_TYPES or not target.is_file():
             self.send_error(404)
@@ -137,8 +164,8 @@ class Handler(SimpleHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
 
-    def send_bytes(self, data, content_type):
-        self.send_response(200)
+    def send_bytes(self, data, content_type, status=200):
+        self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
@@ -162,6 +189,7 @@ def run():
     mimetypes.add_type("application/javascript", ".mjs")
     mimetypes.add_type("application/javascript", ".js")
     mimetypes.add_type("application/wasm", ".wasm")
+    postcards = PostcardService(configuration())
     with ExitStack() as stack:
         servers = []
         for host, port, use_tls, certificate_only in [
@@ -170,6 +198,9 @@ def run():
             (address, args.https_port, True, False),
         ]:
             server = stack.enter_context(ThreadingHTTPServer((host, port), Handler))
+            server.postcards = postcards
+            server.origins = {f"https://{address}:{args.https_port}"} if use_tls else {
+                f"http://127.0.0.1:{args.http_port}", f"http://localhost:{args.http_port}"}
             server.preview_config = json.dumps(config).encode("utf-8")
             server.public_ca = ca.public_bytes(serialization.Encoding.DER)
             server.certificate_only = certificate_only

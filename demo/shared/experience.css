@@ -1,0 +1,64 @@
+#shot-info[hidden],.review [hidden],.view-tools [hidden],#elephant-controls[hidden]{display:none}
+.view-tools{padding:13px 16px;gap:6px;flex-wrap:wrap}
+.view-tools .segmented{flex:1}
+.view-tools .segmented button{flex:1;justify-content:center;white-space:nowrap;min-height:38px;padding:8px}
+#classic,#shot-info button,#shot-info summary{color:#466152;font-size:13px;cursor:pointer;padding:7px}
+#classic[aria-pressed=true]{background:#e2ebd1;border-radius:8px}
+#shot-info{display:flex;align-items:center;gap:8px;padding:5px 12px;border-top:1px solid var(--line)}
+#shot-info details{margin-left:auto;text-align:right}#shot-coords{display:block;font-size:12px;padding:0 7px 8px}
+#sample-test,#elephant-style,.review select{max-width:100%;border:1px solid #bbc9b7;border-radius:9px;background:#fafbf5;padding:7px;color:var(--ink);font:inherit;font-size:14px}
+#elephant-style{margin:0 0 4px 6px}
+#elephant-controls{right:auto;left:12px;max-height:calc(100% - 100px);scrollbar-width:thin}
+#album{display:block;margin:10px auto 0;text-decoration:underline;text-underline-offset:4px}
+#album:hover{color:#9a5028}
+#stage-caption{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46vw}
+#stage.zoomed #stage-caption{max-width:27dvw}
+#stage.zoomed .stage-foot{max-width:32%}
+dialog.review{width:min(880px,95vw);max-height:94dvh}
+.review .dialog-inner{padding:24px}
+.review #dialog-body{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(255px,1fr);gap:24px;align-items:center}
+.review #result{width:100%;height:auto;max-height:76dvh;margin:0;box-shadow:0 6px 18px #18392d25;object-fit:contain}
+.review .close{z-index:1;top:4px;right:6px}
+.review-pane{min-width:0}
+.review .review-pane h2{margin:0 18px 9px 0;font-size:24px}
+.review .review-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.review-actions .secondary{width:auto}
+.review .review-actions a{flex:1}
+.review .review-actions button,.review .review-actions a{padding:10px 12px;font-size:14px}
+.review .ai-options{border-top:1px solid var(--line);padding-top:12px;margin:12px 0 0}
+.review .ai-options label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:600}
+.review #generate{font-size:15px;background:#7f4029;color:#fff8e4;min-height:43px;border-radius:9px;width:100%;margin-top:3px}
+.review #generate:disabled{cursor:default}
+.review .review-pane small,.review #ai-status{font-size:13px;line-height:1.6;margin:7px 0}
+.review #ai-status{color:#824224}
+.review .card-switch{margin:10px 0}.review .card-switch button{flex:1;justify-content:center}
+@media(max-width:640px) and (orientation:portrait){
+  body:not(.finder-open) .review #dialog-body{display:flex;flex-direction:column;gap:14px}
+  body:not(.finder-open) .review .review-pane{width:100%}
+  body:not(.finder-open) .review #result{max-height:37dvh}
+  body:not(.finder-open) .review .dialog-inner{padding:36px 16px 16px}
+}
+@media(max-height:570px) and (orientation:landscape),(orientation:portrait){
+  body.finder-open .review .dialog-inner{display:block;height:100%;padding:14px 26px 14px 14px}
+  body.finder-open .review #dialog-body{height:100%;gap:16px;grid-template-columns:minmax(0,1.45fr) minmax(231px,1fr);grid-template-rows:minmax(0,1fr)}
+  body.finder-open .review #result{grid-row:1;max-height:100%}
+  body.finder-open .review-pane{overflow-y:auto;max-height:100%;padding:8px 4px}
+  body.finder-open .review .review-pane h2{font-size:18px}
+}
+@media(max-width:640px){
+  .view-tools{padding:9px;gap:3px}.view-tools .segmented{width:100%;flex-basis:100%}
+  .view-tools .segmented button{font-size:13px;padding:5px 6px;gap:4px}
+  .view-tools .segmented button .icon{width:15px}
+  #classic{margin-left:auto;padding:4px 8px}
+  .stage:not(.zoomed) .view-label{font-size:11px;padding:6px;max-width:25%;white-space:nowrap;overflow:hidden}
+  .stage:not(.zoomed) .view-label span{overflow:hidden;text-overflow:ellipsis}
+  .stage:not(.zoomed) .view-switch{font-size:12px;min-height:32px;padding:4px 7px}
+  .stage:not(.zoomed) #ref-control{font-size:0;padding:4px 6px}
+  .stage:not(.zoomed) #tracking-ref{max-width:92px;font-size:12px}
+  .stage:not(.zoomed) #stage-caption{max-width:39vw;font-size:11px}
+  .stage:not(.zoomed) .finder-switches{gap:3px}
+  .stage:not(.zoomed) #elephant-controls{top:45px;font-size:12px;padding:5px 7px}
+  .stage:not(.zoomed) #elephant-controls[open]{max-height:calc(100% - 50px)}
+  .photo-tools{gap:6px 10px;padding:10px 13px}
+  #sample-test{font-size:12px;max-width:46%}
+}
+@media(max-width:380px){.view-tools .segmented button .icon,.stage:not(.zoomed) .view-switch .icon{display:none}}

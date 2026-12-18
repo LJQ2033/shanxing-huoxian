@@ -34,3 +34,13 @@ window.content={
 };
 
 })();
+
+// Optional spatial augmentation. Model meshes are fetched only on entering 3D.
+window.content.spatial={
+  lookup(key){return window.rockBank?.[key]||window.photoPoses?.[key];},
+  bind(T,anchor,classic){
+    return {model:createElephantTrial(T,anchor,classic),overlay:createRockOverlay(T)};
+  },
+  scripts:['cameras.js','animation/elephant-trial.js','animation/rock-bank.js',
+    'animation/photo-poses.js','animation/outline-guides.js','animation/rock-overlay.js']
+};

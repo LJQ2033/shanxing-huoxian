@@ -2,9 +2,7 @@
 const $=id=>document.getElementById(id);
 const base=$('base'), sceneCtx=base.getContext('2d',{alpha:false}), stage=$('stage');
 const dialog=$('dialog'), panel=$('dialog-body');
-let modalObjectUrl=null;
 function openPanel(html){
-  if(modalObjectUrl){URL.revokeObjectURL(modalObjectUrl);modalObjectUrl=null;}
   dialog.classList.remove('review');
   panel.innerHTML=html;
   if(!dialog.open) dialog.showModal();
@@ -15,7 +13,6 @@ dialog.addEventListener('close',()=>{
   if(dialog.open||!dialog.classList.contains('review'))return;
   dialog.classList.remove('review');
   panel.replaceChildren();
-  if(modalObjectUrl){URL.revokeObjectURL(modalObjectUrl);modalObjectUrl=null;}
 });
 const config={phoneUrl:location.href};
 async function refreshPhoneUrl(){
@@ -99,10 +96,10 @@ if(spot.id==='xiangbishan'&&sideView){
     previewReferences[key]={...primaryReference,video:spotRoot+'samples/'+content.samples[key].file,replay:true};
     picker.add(new Option(name,key));
   }
-  picker.prepend(new Option('标准机位 · 洞口通透','side'));
-  picker.querySelector('[value="primary"]').textContent='原固定机位';
+  picker.prepend(new Option('侧看水月洞','side'));
+  picker.querySelector('[value="primary"]').textContent='标准机位';
 }
-const defaultPreview=previewReferences.side?'side':'primary';
+const defaultPreview='primary';
 const requestedView=new URLSearchParams(location.search).get('reference');
 let previewKey=Object.hasOwn(previewReferences,requestedView)&&previewReferences[requestedView]?requestedView:defaultPreview;
 let activeReference=previewReferences[previewKey];
@@ -110,6 +107,8 @@ function phoneEntry(){
   const url=new URL(spotUrl(spot),config.phoneUrl);
   if(previewKey!==defaultPreview&&!activeReference.upload)url.searchParams.set('reference',previewKey);
   else url.searchParams.delete('reference');
+  if(mode!=='original')url.searchParams.set('mode',mode);
+  if(mode==='spatial')spatialModel?.share?.(url);
   return url.href;
 }
 let img=new Image();img.src=activeReference.image;
@@ -138,11 +137,11 @@ const sessionViews=new Map();
 function resolveView(name){
   const key=sessionViews.get(name)||name;
   if(key==='江岸机位')return window.secondReference;
-  return Object.values(previewReferences).find(v=>v?.name===key&&!v.upload&&!v.replay);
+  return [...Object.values(previewReferences),...(window.extraReferences||[])].find(v=>v?.name===key&&!v.upload&&!v.replay);
 }
 function previewMatchedPhoto(frame,matrix,referenceName){
-  const ref=resolveView(referenceName);
-  if(!ref||!window.photoPoses?.[ref.image.split('/').pop()])return false;
+  const ref=resolveView(referenceName)||primaryReference;
+  if(!renderer)return false;
   const inv=new THREE.Matrix3().set(...(ref.transform||identityH)).invert().transpose().toArray();
   const picker=$('tracking-ref');
   if(!previewReferences.upload)picker.add(new Option('本次照片','upload'));
@@ -153,22 +152,33 @@ function previewMatchedPhoto(frame,matrix,referenceName){
   return true;
 }
 let renderer,model,anchor,world,cam,tracker,live=false,stream=null,busy=false,lastSeen=0,lastSample=0,pose=null,locked=false,mode='original',start=0,seenOnce=false;
-let frameWidth=0,frameHeight=0,elephantTrial=null;
+let frameWidth=0,frameHeight=0,spatialModel=null,painting=null;
 try{
   renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
   renderer.setClearColor(0,0);$('three').append(renderer.domElement);
   world=new THREE.Scene();cam=new THREE.PerspectiveCamera(48,1,.01,100);
-  rockOverlay=window.createRockOverlay?.(THREE);
   model=createMountainModel(THREE);model.group.scale.z=.53;
 
   anchor=new THREE.Group();anchor.matrixAutoUpdate=false;anchor.add(model.group);world.add(anchor);
-  if(window.createElephantTrial)elephantTrial=createElephantTrial(THREE,anchor,model.group);
+  painting=createPainting(THREE);anchor.add(painting.plane);
+  if(content.spatial?.bind){
+    try{
+      const layer=content.spatial.bind(THREE,anchor,model.group);
+      spatialModel=layer.model;rockOverlay=layer.overlay;
+    }catch(error){console.warn('无法加载空间模型',error);}
+  }
 }catch(err){message('当前浏览器未能启动三维渲染。请开启浏览器硬件加速，或用手机 Safari / Chrome 体验显形。');}
 function setMode(next){
   if(next!=='original'&&!model){message('此设备未启动三维渲染，请在支持 WebGL 的浏览器中重试。');return;}
   mode=next;start=performance.now();
+  if(painting)painting.plane.visible=false;
+  spatialModel?.showControls?.(mode==='spatial');
+  if(mode==='spatial'&&spatialModel)spatialModel.activate();
+  const url=new URL(location.href);
+  url.searchParams.set('mode',mode);
+  history.replaceState(null,'',url);
   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
-  $('stage-mode').textContent={original:'原景',outline:'三维描边',shape:'三维显形'}[mode];
+  $('stage-mode').textContent={original:'原景',outline:'山形描边',shape:'2D 绘卷',classic:'经典显形',spatial:spatialModel?'3D 显形':'3D 浮雕'}[mode];
   $('view-mode').value=mode;
 }
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>setMode(b.dataset.mode);
@@ -208,13 +218,19 @@ $('compose').onclick=enterFinder;
 $('view-camera').onclick=()=>$('camera').click();
 $('view-mode').onchange=e=>setMode(e.target.value);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open&&stage.classList.contains('zoomed'))leaveFinder();});
+let facing='environment';
+$('flip-camera').onclick=()=>{
+  if(!live||busy)return;
+  facing=facing==='environment'?'user':'environment';
+  resetCamera();$('camera').click();
+};
 function resetCamera(){
   stopTracking();
   if(stream)stream.getTracks().forEach(t=>t.stop());
   feed.srcObject=null;stream=null;live=false;pose=null;locked=false;seenOnce=false;lastSeen=lastSample=lastRecovery=0;
   $('camera').querySelector('span').textContent='开启相机';
   $('view-camera').textContent='开启相机';
-  $('align-live').hidden=true;$('ref-control').hidden=!window.secondReference;
+  $('flip-camera').hidden=$('align-live').hidden=true;$('ref-control').hidden=!window.secondReference;
   $('view-label').lastElementChild.textContent='样片预览';setCaption();
   $('guide-title').textContent='从实景里寻找'+content.subject;$('guide-text').textContent='切换描边和显形，或打开相机对准电脑样片。';
   $('adjust').hidden=true;
@@ -236,7 +252,7 @@ $('camera').onclick=async()=>{
   try{
     await img.decode();
     tracker=await getMatcher();
-    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}}});
     feed.srcObject=stream;await feed.play();live=true;
     lastSeen=performance.now();
     startTracking(tracker);
@@ -244,10 +260,10 @@ $('camera').onclick=async()=>{
     stream.getVideoTracks()[0].addEventListener('ended',()=>{if(live){resetCamera();message('相机已断开，可重新开启。');}},{once:true});
     $('camera').querySelector('span').textContent='退出相机';$('view-label').lastElementChild.textContent='寻找山体';$('adjust').hidden=!model;
     $('view-camera').textContent='退出相机';
-    $('align-live').hidden=false;$('ref-control').hidden=true;
+    $('flip-camera').hidden=$('align-live').hidden=false;$('ref-control').hidden=true;
     setCaption();$('guide-title').textContent='将镜头对准'+spot.name;
     $('guide-text').textContent=content.cameraTip+'相机会自动匹配机位，也可点「比对当前画面」。';
-    setMode('shape');
+    setMode(mode==='original'?'shape':mode);
   }catch(e){
     resetCamera();message(({NotAllowedError:'未取得相机权限。请在浏览器中允许相机，也可以继续体验样片。',NotFoundError:'没有找到摄像头。可在本机体验样片，或换用手机。',NotReadableError:'相机正被占用。关闭其他相机应用后重试。'})[e.name]||'未能启动实景相机，请检查相机和本机 HTTPS 连接。');
   }finally{busy=false;$('camera').disabled=$('view-camera').disabled=$('tracking-ref').disabled=false;}
@@ -267,7 +283,6 @@ function setCaption(){
     $('stage-caption').textContent=$('tracking-ref').selectedOptions[0].textContent+' · 象鼻山';
     return;
   }
-  if(previewKey==='side'){$('stage-caption').textContent='标准机位 · 侧看水月洞';return;}
   $('stage-caption').textContent=activeReference===primaryReference
     ? (live?'模拟景点 · 桂林'+spot.name:'固定视角 · 桂林'+spot.name)
     : '实拍对照 · 桂林'+spot.name;
@@ -278,8 +293,8 @@ async function selectReference(key){
   busy=true;$('tracking-ref').disabled=$('camera').disabled=$('view-camera').disabled=true;
   try{
     const photo=new Image();photo.src=next.upload?next.frame.toDataURL('image/png'):next.image;await photo.decode();
-    img=photo;activeReference=next;previewKey=key;
-    if(rockOverlay){start=performance.now();replaySource='';}
+    img=photo;activeReference=next;previewKey=key;$('tracking-ref').value=key;
+    start=performance.now();replaySource='';
     hasFrame=false;pose=null;lastSeen=lastSample=0;seenOnce=false;updateLock(false);
     if(content.animatedSample){if(next.video)sample.src=next.video;else sample.removeAttribute('src');sample.load();}
     if(!live)sample.play().catch(()=>{});
@@ -316,6 +331,7 @@ function cameraSource(){
   orientedCtx.drawImage(feed,0,0);
   return oriented;
 }
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
 function draw(t){
   requestAnimationFrame(draw);
   if(dialog.open&&(dialog.classList.contains('review')||dialog.classList.contains('photo-check')))return;
@@ -349,44 +365,49 @@ function draw(t){
   const detected=replay?(source===sample&&img.complete&&img.naturalWidth?motionPose(activeReference,source,t,matrix):null):matrix;
   if(replay&&detected)matrix=detected;
   if(renderer){
-    const photoKey=activeReference.image.split('/').pop();
-    const shot=window.shotGeometry?.shots[photoKey];
-    const registered=window.photoPoses?.[photoKey];
-    const shotPreview=!live&&!!window.shotGeometry;
-    anchor.visible=live?locked:replay?!!detected:!shotPreview||!!shot||!!registered;
+    const ref=live?resolveView(liveReferenceName):activeReference;
+    const key=ref?.image?.split('/').pop();
+    const entry=content.spatial?.lookup?.(key);
+    const spatial=mode==='spatial'&&!!spatialModel;
+    const art=mode==='shape';
+    const seconds=reduceMotion.matches?5:(t-start)/1000;
+    anchor.visible=mode!=='original'&&(live?locked:!replay||!!detected);
+    painting.plane.visible=false;
     if(window.shotGeometry){
       $('shot-info').hidden=live;
-      const format=v=>v.map(n=>(Math.abs(n)<.005?0:n).toFixed(2)).join(', ');
-      let info=shot?'相机 XYZ ('+format(shot.center)+')':'此样片未恢复相机位置，无法投放大象';
-      const contour=window.rockBank?.[photoKey];
-      const entry=contour || registered;
-      if(replay)info=detected?'视频跟踪中 · '+$('tracking-ref').selectedOptions[0].textContent:'等待山体重新出现';
-      else if(entry&&(mode==='outline'||(mode==='shape'&&$('elephant-enabled').checked))){
-        const eye=new THREE.Vector3().applyMatrix4(new THREE.Matrix4().set(...entry.matrix).invert());
-        info=(contour?'多视角描边':'参考轮廓')+' · 相机 XYZ ('+format(eye.toArray())+') · 大象基准 (0, 0, 0) · 模型局部坐标';
+      if($('shot-coords').parentElement.open){
+        const shot=window.shotGeometry.shots[key];
+        let info=entry?.manual?'对岸全景 · 手动标定':shot?'相机局部坐标 XYZ ('+shot.center.map(n=>n.toFixed(2)).join(', ')+')':'参考机位估算';
+        if(replay)info=detected?'视频跟踪中':'等待山体重新出现';
+        if(ref?.upload)info='照片匹配 · '+ref.label+' · '+info;
+        if($('shot-coords').textContent!==info)$('shot-coords').textContent=info;
       }
-      if(registered?.manual)info='对岸全景 · 手动标定，未恢复真实机位';
-      if(activeReference.upload)info='照片匹配 · '+activeReference.label+' · 参考机位估算'+(registered?.manual?'（手动标定）':'');
-      if($('shot-coords').textContent!==info)$('shot-coords').textContent=info;
     }
-    stage.classList.toggle('rock-active',!!rockOverlay&&mode!=='original');
     if(anchor.visible){
-      const ref=live?resolveView(liveReferenceName):activeReference;
-      const showingElephant=mode==='shape'&&$('elephant-enabled')?.checked;
-      // A projected 2D outline can use the full homography. A 3D animal cannot.
-      if(!(rockOverlay&&showingElephant)){
-        const calibrated=!live&&activeReference.transform?composeHomographies(matrix,activeReference.transform):matrix;
-        applyPose(calibrated,w,h,16/9);
+      const canonical=!live&&ref?.transform?composeHomographies(matrix,ref.transform):matrix;
+      // Edge measurements always use the unpainted frame. The 2D plate and
+      // the 3D model own separate transforms, never two simultaneous meshes.
+      const trace=rockOverlay && entry && (mode==='outline'||spatial||(art&&seconds<3.65))
+        ?rockOverlay.update(sceneCtx,ref,matrix,live,t,seconds,mode==='outline'?'outline':'shape',spatial?spatialModel.mesh:null):null;
+      spatialModel?.update(mode,trace);
+      let legacy='original';
+      if(spatial){
+        if(trace?.reliable)trace.place(anchor,cam);
+        else anchor.visible=false;
+        const caption=!spatialModel.mesh?'模型载入中…':!trace?.reliable?'请对准山体和洞口':'3D 显形';
+        if($('stage-mode').textContent!==caption)$('stage-mode').textContent=caption;
+      }else{
+        applyPose(art&&painting.pose?painting.pose(ref,matrix,canonical,live):canonical,w,h,16/9);
+        if(art){
+          painting.plane.position.copy(model.group.position);
+          painting.plane.scale.copy(model.group.scale);
+          painting.update(seconds);
+          if(!trace?.reliable&&(!rockOverlay||seconds<2.2))legacy='outline';
+        }else if(mode==='outline'){
+          if(!trace?.reliable)legacy='outline';
+        }else legacy='shape';
       }
-      const rock=rockOverlay && (mode==='outline'||$('elephant-enabled').checked)
-        ?rockOverlay.update(sceneCtx,ref,matrix,live,t,(t-start)/1000,mode,elephantTrial?.mesh):null;
-      const showingTrial=elephantTrial?.update(mode,rock);
-      if(rock){
-        if(!rock.reliable){anchor.visible=false;if(replay)$('shot-coords').textContent='洞口暂不可见';}
-        if(showingTrial&&rock.reliable)rock.place(anchor,cam);
-      }
-      model.update(Math.min(1,(t-start)/2600),showingTrial||rock?'original':mode);
-
+      model.update(Math.min(1,seconds/2.6),legacy);
     }
     renderer.render(world,cam);
   }
@@ -399,27 +420,19 @@ if(window.secondReference){
   $('tracking-ref').value=previewKey;
   setCaption();
 }
-$('capture').onclick=()=>{
-  if(!hasFrame||busy){message('画面正在加载，请稍后再拍。');return;}
-  $('capture').disabled=true;message('');
-  const shotLabel=live?'相机取景':'样片预览';
-  const card=document.createElement('canvas');card.width=1200;
-  const photoWidth=1112,photoHeight=Math.round(photoWidth*base.height/base.width);
-  card.height=photoHeight+260;const ctx=card.getContext('2d');
-  ctx.fillStyle='#f8f5e8';ctx.fillRect(0,0,card.width,card.height);
-  ctx.drawImage(base,44,42,photoWidth,photoHeight);
-  if(renderer)ctx.drawImage(renderer.domElement,44,42,photoWidth,photoHeight);
-  const y=photoHeight+42;ctx.textBaseline='top';ctx.fillStyle='#274d3d';ctx.font='24px serif';
-  ctx.fillText('广 西  ·  桂 林',52,y+23);ctx.font='bold 52px serif';ctx.fillText(spot.title,48,y+62);
-  ctx.font='22px sans-serif';ctx.fillText(spot.name+'  /  山形活现',54,y+131);
-  ctx.font='16px sans-serif';ctx.fillStyle='#536150';ctx.fillText((live?'相机取景 · 内置样片摄影 ':'样片摄影 ')+content.credit+' · 改编',54,y+169);
-  const entry=qr(phoneEntry(),135);ctx.drawImage(entry,1030,y+25,125,125);ctx.font='17px sans-serif';ctx.fillText('扫码体验导览',1041,y+155);
-  card.toBlob(blob=>{
-    $('capture').disabled=false;
-    if(!blob){message('明信片生成失败，请重试。');return;}
-    openPanel('<h2>明信片预览</h2><img id="result" alt="刚刚拍下的'+spot.title+'明信片"><div class="review-actions"><a id="save" class="primary" download="山形活现-'+spot.title+'.png">保存明信片</a><button id="retake" class="secondary">重拍</button></div><small>'+shotLabel+' · 可长按图片保存。卡片二维码用于本轮局域网体验。</small>');
-    dialog.classList.add('review');
-    $('retake').onclick=()=>{dialog.close();$('capture').focus({preventScroll:true});};
-    modalObjectUrl=URL.createObjectURL(blob);$('result').src=modalObjectUrl;$('save').href=modalObjectUrl;
-  },'image/png');
-};
+
+const initialMode=new URLSearchParams(location.search).get('mode');
+if(!content.spatial){
+  $('classic').hidden=true;
+  $('view-mode').querySelector('[value=classic]').remove();
+  document.querySelector('[data-mode=spatial]').lastChild.textContent='3D 浮雕';
+  $('view-mode').querySelector('[value=spatial]').textContent='3D 浮雕';
+}
+if(content.spatial&&!spatialModel){
+  document.querySelector('[data-mode=spatial]').disabled=true;
+  $('view-mode').querySelector('[value=spatial]').disabled=true;
+  message('空间模型未能载入，可继续使用绘卷和经典显形。');
+}
+const initialOption=Array.from($('view-mode').options).find(o=>o.value===initialMode&&!o.disabled);
+if(initialOption)setMode(initialOption.value);
+else if(!initialMode&&spatialModel?.requested)setMode('spatial');
