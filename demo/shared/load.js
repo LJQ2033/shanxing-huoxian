@@ -52,7 +52,7 @@ async function startPage(){
   if(requested&&requested!==spot.id){location.replace('./');return;}
   const screening=!!document.getElementById('clip');
   document.title=spot.name+(screening?'投屏样片':'')+' · 山形活现';
-  await Promise.all([loadScript('shared/icons.js'),loadScript(spotRoot+'content.js?v=2'),
+  await Promise.all([loadScript('shared/icons.js'),loadScript(spotRoot+'content.js?v=hill4'),
     loadScript(spotRoot+'recognition/views.js')]);
   if(screening){
     prepareScreen();
@@ -61,13 +61,13 @@ async function startPage(){
     prepareGuide();
     await Promise.all(['vendor/three.min.js','vendor/qrcode.js','vendor/jsfeat.min.js',
       spotRoot+'animation/model.js',spotRoot+'animation/illustration.js','shared/painting.js',
-      'tracking/tracker.js','tracking/view-matcher.js','tracking/live.js','tracking/detail-match.js'].map(loadScript));
+      'tracking/tracker.js','tracking/view-matcher.js',spot.id==='xiangbishan'?'tracking/hill-live.js?v=persp1':'tracking/live.js','tracking/detail-match.js'].map(loadScript));
     if(content.spatial){
       try{
         await Promise.all(content.spatial.scripts.map(n=>loadScript(spotRoot+n)));
       }catch{content.spatial.bind=null;}
     }
-    await loadScript('shared/app.js');
+    await loadScript('shared/app.js?v=hill4');
     await loadScript('tracking/photo-test.js');
     await loadScript('shared/postcard.js');
   }

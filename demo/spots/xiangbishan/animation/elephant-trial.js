@@ -9,18 +9,126 @@ window.createElephantTrial = function (THREE, anchor, original) {
   const status = document.getElementById('elephant-load');
   const placement = new THREE.Group();
   anchor.add(placement);
+  // Keep the lake anchor for spray and projection without installing movement inputs.
+  const walkingEnabled=false;
+  const walker=walkingEnabled?hillWalker(THREE,document.getElementById('stage')):{
+    group:new THREE.Group(),steering:false,enable(){},reset(){},
+    tick(time,right,mesh,action,debug,seconds){
+      mesh.userData.rig.animate(seconds,action==='still'?'still':'idle',debug);
+    }
+  };
+  const water=new THREE.Group();
+  water.matrixAutoUpdate=false;
+  placement.add(water);water.add(walker.group);
+  const lake=window.lakeSurface(THREE);
+  const lakeToggle=document.getElementById('lake-grid');
+  const grid=new THREE.GridHelper(14,28,0xdfffea,0x9be9de);
+  grid.material.transparent=true;grid.material.opacity=.42;
+  grid.material.depthWrite=false;grid.visible=false;
+  water.add(grid);
+  const river=riverEffects(THREE,water);
+  const right=new THREE.Vector3();
+  if(walkingEnabled)initHillGround(THREE,()=>loadHill(spotRoot+'animation/'));
   placement.visible = false;
   placement.add(new THREE.HemisphereLight(0xfff4db, 0xaaa9a2, 1.6));
   const sun = new THREE.DirectionalLight(0xffefde, 2);
   sun.position.set(-3, 6, 4);
   placement.add(sun);
   const picker = document.getElementById('elephant-style');
+  const motion=document.getElementById('hill-action'),bonesToggle=document.getElementById('hill-bones');
+  const query=new URL(location.href).searchParams;
+  if(!walkingEnabled)motion.querySelector('option[value="walk"]')?.remove();
+  const requestedMotion=query.get('motion');
+  motion.value=requestedMotion==='still'||(walkingEnabled&&requestedMotion==='walk')?requestedMotion:'idle';
+  bonesToggle.checked=query.get('bones')==='1';
   const choices = new Map();
   let elephant, pending, calibrated=false;
   const requested = new URL(location.href).searchParams.get('elephant');
-  picker.value = ['cartoon','real'].includes(requested) ? requested : 'hunyuan';
+  picker.value = ['cartoon','real'].includes(requested) ? requested : 'hill';
+
+  // Model-space layered value noise. Keep sampling independent of camera motion.
+  function riverMist(geometry,material){
+    geometry.computeBoundingBox();
+    const box=geometry.boundingBox;
+    const progress={value:0};
+    material.userData.mist=progress;
+    material.onBeforeCompile=shader=>{
+      shader.uniforms.uRise=progress;
+      shader.uniforms.uBase={value:box.min};
+      shader.uniforms.uHeight={value:Math.max(.001,box.max.y-box.min.y)};
+      shader.vertexShader='varying vec3 vHill; uniform vec3 uBase; uniform float uHeight;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\nvHill=(position-uBase)/uHeight;');
+      shader.fragmentShader=`
+        varying vec3 vHill;
+        uniform float uRise;
+        float wetHash(vec2 cell){
+          vec3 q=fract(cell.xyx*vec3(.1031,.11369,.13787));
+          q+=dot(q,q.yzx+19.19);
+          return fract((q.x+q.y)*q.z);
+        }
+        float wetNoise(vec2 p){
+          vec2 c=floor(p), f=fract(p);
+          f=f*f*(3.-2.*f);
+          return mix(mix(wetHash(c),wetHash(c+vec2(1,0)),f.x),
+                     mix(wetHash(c+vec2(0,1)),wetHash(c+1.),f.x),f.y);
+        }
+      `+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        if(uRise<1.){
+          vec2 q=vec2(vHill.z+.47*vHill.x,vHill.y)*vec2(3.,7.);
+          q.x-=uRise*.7;
+          mat2 turn=mat2(1.6,1.2,-1.2,1.6);
+          float fog=.55*wetNoise(q)+.30*wetNoise(turn*q)+.15*wetNoise(turn*turn*q);
+          float depth=mix(-.42,1.46,uRise)-vHill.y+.36*(fog-.5);
+          float veil=smoothstep(-.2,.24,depth);
+          outgoingLight=mix(outgoingLight,vec3(.48,.56,.53),.52*(1.-veil));
+          diffuseColor.a*=veil;
+        }
+        #include <opaque_fragment>
+      `);
+    };
+    return new THREE.Mesh(geometry,material);
+  }
+  // Offline 3D displacements. Apply once per locked camera, never from a live edge.
+  async function loadHill(folder,withLake=false) {
+    const [base,buffer]=await Promise.all([
+      choices.get('hunyuan')||load('hunyuan'),
+      new THREE.FileLoader().setResponseType('arraybuffer').loadAsync(folder+'hill-morphs.bin?v=2')
+    ]);
+    choices.set('hunyuan',base);
+    const mesh=new THREE.SkinnedMesh(base.geometry.clone(),base.material);
+    const rig=window.rigHillElephant(THREE,mesh);
+    mesh.userData.rig=rig;
+    const position=mesh.geometry.attributes.position,original=base.geometry.attributes.position.array;
+    const stride=32+original.length*2,decoder=new TextDecoder(),morphs=new Map(),names=new Map();
+    if(!buffer.byteLength||buffer.byteLength%stride)throw Error('Invalid hill mesh');
+    for(let i=0;i<buffer.byteLength;i+=stride){
+      const name=decoder.decode(new Uint8Array(buffer,i,32)).split('\0')[0];
+      const pose=window.rockBank[name]||window.photoPoses[name];
+      names.set(pose,name);
+      if(pose)morphs.set(pose,new Int16Array(buffer,i+32,original.length));
+    }
+    let last;
+    mesh.userData.fitPose=pose=>{
+      if(last===pose)return mesh.visible;
+      const offsets=morphs.get(pose);
+      mesh.visible=!!offsets;
+      if(!offsets){last=null;return false;}
+      for(let i=0;i<original.length;i++)position.array[i]=original[i]+offsets[i]/4096;
+      if(withLake){
+        mesh.userData.lake=lake.calibrate(names.get(pose),pose,position,original);
+        walker.reset();
+      }
+      rig.balanceEyes();
+      position.needsUpdate=true;
+      mesh.geometry.computeBoundingSphere();
+      mesh.geometry.computeVertexNormals();
+      rig.rebind();last=pose;return true;
+    };
+    return mesh;
+  }
 
   async function load(style) {
+    if(style==="hill")return loadHill(spotRoot+"animation/",true);
     const folder = spotRoot + 'animation/';
     const surface = {transparent:true, blending:THREE.NoBlending, premultipliedAlpha:true, depthWrite:true};
     if (style === 'hunyuan') {
@@ -31,7 +139,7 @@ window.createElephantTrial = function (THREE, anchor, original) {
         ...['color','normal','roughness','metallic'].map(k=>loader.loadAsync(folder+'hunyuan-'+k+'.jpg'))
       ]);
       map.colorSpace=THREE.SRGBColorSpace;
-      return new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({
+      return riverMist(geometry,new THREE.MeshStandardMaterial({
         ...surface,map,normalMap,normalScale:new THREE.Vector2(.55,.55),
         roughnessMap,roughness:1,metalnessMap,metalness:1,opacity:0
       }));
@@ -103,14 +211,15 @@ window.createElephantTrial = function (THREE, anchor, original) {
       pending = choices.get(style) || load(style);
       const next = await pending;
       choices.set(style,next);
-      if (elephant) placement.remove(elephant);
+      if (elephant) walker.group.remove(elephant);
       elephant=next;
       elephant.name=style;
-      placement.add(elephant);
+      motion.disabled=bonesToggle.disabled=style!=='hill';
+      walker.reset();walker.group.add(elephant);
       applyPlacement();
       if(mode==='spatial')start=performance.now();
       const url=new URL(location.href);
-      if(style!=='hunyuan') url.searchParams.set('elephant',style);
+      if(style!=='hill') url.searchParams.set('elephant',style);
       else url.searchParams.delete('elephant');
       history.replaceState(null,'',url);
       status.textContent = '';
@@ -130,12 +239,14 @@ window.createElephantTrial = function (THREE, anchor, original) {
   picker.onchange=activate;
   for (const input of sliders) input.oninput = applyPlacement;
   reset.onclick = () => {
+    walker.reset();
     for (const input of sliders) input.value = input.defaultValue;
     applyPlacement();
   };
   return {
     requested:!!requested,
     get mesh(){return elephant;},
+    get steering(){return walker.steering;},
     get credit(){return elephant?.name==='cartoon'?'Elephant · Poly by Google · CC BY 3.0 · 改编':'';},
     showControls(visible){
       const panel=document.getElementById('elephant-controls');
@@ -143,15 +254,34 @@ window.createElephantTrial = function (THREE, anchor, original) {
       if(!visible)panel.open=false;
     },
     share(url){url.searchParams.set('elephant',picker.value);},
-    activate, update(mode,rock) {
+    controls(on){if(!on){walker.enable(false);river.hide();}},
+    activate, update(mode,rock,seconds,time,ctx,camera) {
+    const ready=mode==='spatial'&&elephant?.name==='hill'&&rock?.reliable&&rock.reveal>.98;
+    const spraying=river.step(ready,time,rock?.held,elephant,camera);
+    walker.enable(!!ready&&!spraying);
     if(calibrated!==Boolean(rock)){
       calibrated=Boolean(rock);
       applyPlacement();
     }
+    if(elephant?.userData.lake)water.matrix.copy(elephant.userData.lake);
+    else water.matrix.identity();
+    water.matrixWorldNeedsUpdate=true;
+    grid.visible=!!elephant?.userData.lake&&lakeToggle.checked;
+    if(grid.visible)grid.position.y=elephant.position.y;
     if(elephant?.name === "cartoon"){
       elephant.material.uniforms.fade.value=.88*(rock?.reliable ? rock.reveal : 1);
-    }else if(elephant?.name === 'hunyuan'){
-      elephant.material.opacity=.94*(rock?.reliable ? rock.reveal : 1);
+    }else if(elephant?.name === 'hill'){
+      const action=motion;
+      const show=bonesToggle.checked;
+      if(mode==='spatial'&&rock?.reliable){
+        const m=anchor.matrix.elements;
+        const w=water.matrix.elements;
+        right.set(m[0]+m[4]*w[1],0,m[8]+m[4]*w[9]).normalize();
+        if(spraying)elephant.userData.rig.animate(river.elapsed,'spray',show);
+        else walker.tick(time,right,elephant,reduceMotion.matches?'still':action.value,show,seconds);
+      }
+      elephant.material.userData.mist.value=rock?.reveal ?? 0;
+      elephant.material.opacity=show ? .55:.81;
       elephant.material.color.setScalar(rock ? 1.65 : 1);
     }else if(elephant){
       elephant.material.opacity=rock?.reliable ? .80*rock.reveal : .82;
@@ -161,6 +291,7 @@ window.createElephantTrial = function (THREE, anchor, original) {
     placement.visible = Boolean(elephant && mode === 'spatial' && rock?.reliable);
     placement.position.copy(original.position);
     placement.scale.setScalar(original.scale.x);
+    if(ready)river.render(elephant,ctx,camera);
     return placement.visible;
   }};
 };

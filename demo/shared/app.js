@@ -168,7 +168,11 @@ try{
     }catch(error){console.warn('无法加载空间模型',error);}
   }
 }catch(err){message('当前浏览器未能启动三维渲染。请开启浏览器硬件加速，或用手机 Safari / Chrome 体验显形。');}
+// Retain the last confirmed calibration through missed edge probes or
+// camera frames. The detector still runs and may relocalize at any time.
+let hillHold=null;
 function setMode(next){
+  hillHold=null;
   if(next!=='original'&&!model){message('此设备未启动三维渲染，请在支持 WebGL 的浏览器中重试。');return;}
   mode=next;start=performance.now();
   if(painting)painting.plane.visible=false;
@@ -225,6 +229,7 @@ $('flip-camera').onclick=()=>{
   resetCamera();$('camera').click();
 };
 function resetCamera(){
+  hillHold=null;
   stopTracking();
   if(stream)stream.getTracks().forEach(t=>t.stop());
   feed.srcObject=null;stream=null;live=false;pose=null;locked=false;seenOnce=false;lastSeen=lastSample=lastRecovery=0;
@@ -272,10 +277,11 @@ addEventListener('pagehide',()=>{if(stream)resetCamera();voice.pause();});
 function fit(w,h,sw,sh){const scale=Math.max(w/sw,h/sh);return {scale,x:(w-sw*scale)/2,y:(h-sh*scale)/2};}
 function updateLock(ok){
   if(ok===locked)return;
+  if(!ok&&typeof verifiedAt!=='undefined')verifiedAt=-Infinity;
   locked=ok;$('view-label').lastElementChild.textContent=ok?'已对准山体':'寻找山体';
   $('guide-title').textContent=ok?'已对准'+spot.name:'尚未可靠对齐';
   $('guide-text').textContent=ok?'缓慢侧移手机，观察描边和'+content.subject+'随视角变化。':'将山体移回镜头，稍等片刻即可恢复。';
-  if(ok&&!seenOnce){start=performance.now();seenOnce=true;}
+  if(ok&&!seenOnce){rockOverlay?.resetLock?.();start=performance.now();seenOnce=true;}
 }
 function setCaption(){
   if(live){$('stage-caption').textContent=spot.name+' · 自动比对机位';return;}
@@ -352,7 +358,9 @@ function draw(t){
     if(geometry!==previousCameraGeometry){pose=null;lastSample=lastSeen=0;updateLock(false);previousCameraGeometry=geometry;}
     const r=500/Math.max(sw,sh),aw=Math.round(sw*r),ah=Math.round(sh*r);
     requestTracking(source,aw,ah,t,geometry);
-    if(locked&&t-lastSeen>500){pose=null;updateLock(false);}
+    if(locked&&t-lastSeen>500&&!(typeof hillTrackingValid==='function'&&hillTrackingValid(t))){
+      pose=null;updateLock(false);
+    }
     if(pose){
       const sx=sw/aw*region.scale,sy=sh/ah*region.scale;
       matrix=[0,1,2].map(i=>pose[i]*sx+region.x*pose[6+i])
@@ -383,18 +391,42 @@ function draw(t){
         if($('shot-coords').textContent!==info)$('shot-coords').textContent=info;
       }
     }
-    if(anchor.visible){
+    const hill=spatial&&spatialModel.mesh?.name==='hill';
+    const input=live?feed:activeReference;
+    if(!hill||hillHold?.input!==input||hillHold?.mesh!==spatialModel?.mesh||
+       hillHold?.start!==start||hillHold?.w!==w||hillHold?.h!==h)hillHold=null;
+    const canTrack=anchor.visible;
+    if(canTrack||hillHold){
       const canonical=!live&&ref?.transform?composeHomographies(matrix,ref.transform):matrix;
       // Edge measurements always use the unpainted frame. The 2D plate and
       // the 3D model own separate transforms, never two simultaneous meshes.
-      const trace=rockOverlay && entry && (mode==='outline'||spatial||(art&&seconds<3.65))
+      let trace=canTrack && rockOverlay && entry && (mode==='outline'||spatial||(art&&seconds<3.65))
         ?rockOverlay.update(sceneCtx,ref,matrix,live,t,seconds,mode==='outline'?'outline':'shape',spatial?spatialModel.mesh:null):null;
-      spatialModel?.update(mode,trace);
+      if(spatial&&trace?.reliable){
+        trace.place(anchor,cam);
+        if(hill&&trace.reveal>.98){
+          if(!hillHold)hillHold={input,mesh:spatialModel.mesh,start,w,h,matrix:new THREE.Matrix4()};
+          hillHold.matrix.copy(anchor.matrix);
+          hillHold.good=t;hillHold.release=t;
+        }
+      }else if(hillHold){
+        if(spatialModel.steering)hillHold.release=t;
+        // Let the user finish a drag even if recognition drops altogether.
+        if((!live&&!replay)||t-hillHold.good<1500||t-hillHold.release<550){
+          anchor.matrix.copy(hillHold.matrix);
+          anchor.visible=anchor.matrixWorldNeedsUpdate=true;
+          trace={reliable:true,reveal:1,held:true};
+        }else{
+          hillHold=null;
+          if(live)rockOverlay?.resetLock?.();
+        }
+      }
+      spatialModel?.update(mode,trace,seconds,t,sceneCtx,cam);
       let legacy='original';
       if(spatial){
-        if(trace?.reliable)trace.place(anchor,cam);
-        else anchor.visible=false;
-        const caption=!spatialModel.mesh?'模型载入中…':!trace?.reliable?'请对准山体和洞口':'3D 显形';
+        if(!trace?.reliable)anchor.visible=false;
+        const caption=!spatialModel.mesh?'模型载入中…':!trace?.reliable?'请对准山体和洞口':
+          trace.held&&(live||replay)&&t-hillHold.good>320?'暂用上次定位 · 请对准山体':'3D 显形';
         if($('stage-mode').textContent!==caption)$('stage-mode').textContent=caption;
       }else{
         applyPose(art&&painting.pose?painting.pose(ref,matrix,canonical,live):canonical,w,h,16/9);
@@ -409,6 +441,7 @@ function draw(t){
       }
       model.update(Math.min(1,seconds/2.6),legacy);
     }
+    if(!anchor.visible||!spatial)spatialModel?.controls(false);
     renderer.render(world,cam);
   }
   hasFrame=true;

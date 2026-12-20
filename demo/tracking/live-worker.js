@@ -23,6 +23,6 @@ onmessage=({data})=>{
   }
   context.putImageData(pixels,0,0);
   const match=matcher.locate(source,width,height);
-  const result=match?{name:match.name,matrix:match.matrix}:null;
+  const result=match?{name:match.name,matrix:match.matrix,count:match.count}:null;
   postMessage({result,width,geometry,time});
 };

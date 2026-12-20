@@ -1,5 +1,5 @@
 // Project a local reference contour into the current frame. Keep artistic pose
-// and tracking independent: the model is never deformed by a fitted edge.
+// and tracking independent: live edge measurements never deform the model.
 window.createRockOverlay = function(T) {
   const probe=document.createElement('canvas');
   const read=probe.getContext('2d',{alpha:false,willReadFrequently:true});
@@ -14,7 +14,8 @@ window.createRockOverlay = function(T) {
   function measure(ctx,points,normals,unit,archStart,rockStart,rockEnd,dir) {
     const {width:w,height:h}=ctx.canvas;
     const k=Math.min(1,480/w);
-    probe.width=Math.round(w*k);probe.height=Math.round(h*k);
+    const pw=Math.round(w*k),ph=Math.round(h*k);
+    if(probe.width!==pw||probe.height!==ph){probe.width=pw;probe.height=ph;}
     read.drawImage(ctx.canvas,0,0,probe.width,probe.height);
     const pixels=read.getImageData(0,0,probe.width,probe.height).data;
     function gray(x,y) {
@@ -93,7 +94,69 @@ window.createRockOverlay = function(T) {
   // screen position, zoom and roll, discard shear and perspective stretch.
   // Smooth at the cave pivot, not the image origin. Preserve the calibrated
   // 3D orientation and keep high-amplitude camera motion responsive.
-  let filtered=null;
+  let filtered=null,farLock=null,stillPivot=null;
+  function resetLock(){
+    farLock=null;stillPivot=null;filtered=null;previous='';last=-Infinity;
+  }
+  // Lock the elephant in reference space. Only camera motion belongs
+  // in the screen transform; a new photo has a different roll origin.
+  function liveProjection(entry,key,rigid,w,displayScale,H,now){
+    const {matrix:m,f,width,height}=entry;
+    const z=-(m[10]*1.325+m[11]);
+    const pivot=[.5+f*(m[2]*1.325+m[3])/(width*z),
+                 .5-f*(m[6]*1.325+m[7])/(height*z)];
+    let [u,v]=project(rigid,pivot);
+    // Compare against the last displayed position, not the last input:
+    // many small steps in a deliberate pan must still add up.
+    if(stillPivot&&stillPivot.scale===displayScale&&Math.hypot(u-stillPivot.u,v-stillPivot.v)<w*.00034){
+      u=stillPivot.u;v=stillPivot.v;
+    }else stillPivot={u,v,scale:displayScale};
+    const angle=Math.atan2(rigid[3],rigid[0]);
+    if(!farLock)farLock={entry,key,rigid,u,v,displayScale,source:key,zero:angle,roll:0};
+    const lock=farLock;
+    if(lock.source!==key){
+      lock.source=key;
+      lock.zero=angle-lock.roll;
+    }
+    const delta=angle-lock.zero-lock.roll;
+    const turn=Math.atan2(Math.sin(delta),Math.cos(delta));
+    if(Math.abs(turn)>.0012)lock.roll+=turn;
+    const ratio=displayScale/lock.displayScale;
+    const c=ratio*Math.cos(lock.roll),s=ratio*Math.sin(lock.roll);
+    const move=[c,-s,u-c*lock.u+s*lock.v,s,c,v-s*lock.u-c*lock.v,0,0,1];
+    const fallback=composeHomographies(move,lock.rigid);
+    // A homography is only meaningful in the photo that produced it.
+    // Retain the original model pose across reference switches.
+    if(!H||key!==lock.key)return fallback;
+    // Separate the fast filtered pivot/roll from the slower perspective
+    // residual. Normalize at the cave so filtering cannot move the anchor.
+    const raw=follow(entry,H,null);
+    const local=composeHomographies(inverse(raw),H);
+    const denom=local[6]*pivot[0]+local[7]*pivot[1]+local[8];
+    const candidate=local.map(x=>x/denom);
+    const probes=[[0,0],[1,0],[1,1],[0,1]];
+    const displacement=(a,b)=>Math.max(...probes.map(pt=>{
+      const [x,y]=project(a,pt),[r,t]=project(b,pt);
+      return Math.hypot(x-r,(y-t)*height/width);
+    }));
+    const identity=[1,0,0,0,1,0,0,0,1];
+    const valid=probes.every(([x,y])=>candidate[6]*x+candidate[7]*y+candidate[8]>.55)
+      &&displacement(candidate,identity)<.32;
+    const scale=Math.hypot(rigid[0],rigid[3])/(ratio*Math.hypot(lock.rigid[0],lock.rigid[3]));
+    if(valid&&scale>.65&&scale<1.55){
+      if(!lock.shape){lock.shape=candidate;lock.zoom=scale;}
+      const dt=Math.max(0,Math.min(100,now-lock.time||0));
+      const diff=displacement(candidate,lock.shape);
+      const gain=1-Math.exp(-dt/(110-84*ease(diff/.045)));
+      if(diff>.001)lock.shape=lock.shape.map((v,i)=>v+gain*(candidate[i]-v));
+      if(Math.abs(scale-lock.zoom)>.004)lock.zoom+=gain*(scale-lock.zoom);
+    }
+    lock.time=now;
+    if(!lock.shape)return fallback;
+    const zoom=lock.zoom;
+    const centered=[zoom,0,u*(1-zoom),0,zoom,v*(1-zoom),0,0,1];
+    return composeHomographies(centered,composeHomographies(fallback,lock.shape));
+  }
   function stabilize(id,now,width,u,v,c,s){
     const p=filtered,dt=now-(p?.time??now);
     let roll=Math.atan2(s,c),zoom=Math.log(Math.hypot(c,s));
@@ -102,9 +165,10 @@ window.createRockOverlay = function(T) {
       const dr=Math.atan2(Math.sin(roll-p.roll),Math.cos(roll-p.roll));
       // Time constants in ms. Bypass smoothing on a clear change of pose.
       const gain=(error,threshold,tau)=>1-Math.exp(-dt/tau)*(1-ease(error/threshold));
-      const pan=gain(Math.hypot(dx,dy),width*.0045,40);
+      const moving=id.includes('/camera/');
+      const pan=moving?gain(Math.hypot(dx,dy),width*.002,32):gain(Math.hypot(dx,dy),width*.0045,40);
       u=p.u+pan*dx;v=p.v+pan*dy;
-      roll=p.roll+gain(Math.abs(dr),.019,85)*dr;
+      roll=p.roll+gain(Math.abs(dr),moving ? .005 : .019,moving?48:85)*dr;
       zoom=p.zoom+gain(Math.abs(dz),.021,75)*dz;
     }
     filtered={id,time:now,u,v,roll,zoom};
@@ -217,7 +281,7 @@ window.createRockOverlay = function(T) {
     return result;
   }
 
-  function update(ctx,ref,matrix,isLive,now,seconds,mode,mesh){
+  function update(ctx,ref,matrix,isLive,now,seconds,mode,mesh,displayScale=1){
     const key=ref?.image?.split('/').pop();
     const pose=window.rockBank[key]||window.photoPoses?.[key];
     const original=pose?.paths||window.outlineGuides?.[key];
@@ -227,16 +291,32 @@ window.createRockOverlay = function(T) {
 
     const lost={reliable:false,reveal:0};
     if(!pose){filtered=null;return mode==='shape'?lost:null;}
+    if(mesh?.userData?.fitPose?.(isLive&&farLock?farLock.entry:pose)===false)return lost;
     const H=isLive&&ref.transform?composeHomographies(matrix,inverse(ref.transform)):matrix;
     const motionId=isLive?'camera':ref.replay?ref.video||'replay':null;
     const streamId=motionId&&[key,motionId,ctx.canvas.width,ctx.canvas.height].join('/');
     if(!streamId)filtered=null;
     const rigid=(isLive||ref.replay||ref.upload)?follow(pose,H,streamId,now,ctx.canvas.width):H;
     if(!rigid){filtered=null;return lost;}
-    const placeModel=(anchor,cam)=>place(anchor,cam,pose,rigid,ctx.canvas.width,ctx.canvas.height);
+    // Use the same locked projection for the art contour and the mesh.
+    // Edge evidence still comes exclusively from the independent rock paths.
+    let lockedH;
+    const projection=()=>isLive
+      ?(lockedH??=liveProjection(pose,key,rigid,ctx.canvas.width,displayScale,mesh?.name==='hill'?H:null,now)):rigid;
+    const placeModel=(anchor,cam)=>{
+      const transform=projection();
+      place(anchor,cam,isLive?farLock.entry:pose,transform,ctx.canvas.width,ctx.canvas.height);
+    };
     if(!entry)return mode==='shape'?{reliable:true,reveal:ease(seconds/.65),place:placeModel}:null;
     const id=key+'/'+!!ref.upload+'/'+isLive+'/'+ctx.canvas.width+'/'+ctx.canvas.height;
     if(previous!==id||now-last>500){previous=id;offsets=[];last=-Infinity;}
+    // Keep the existing visibility checks. Between probes there is no
+    // need to project contour points once the reveal has finished.
+    if(mode==='shape'&&seconds>=5&&now-last<40){
+      const visible=reliable||(!entry.paths&&!isLive&&!ref.upload);
+      if(!visible)filtered=null;
+      return {reliable:visible,reveal:1,place:placeModel};
+    }
     const unit=Math.max(.2,Math.hypot(H[0],H[3])/entry.width);
     const points=paths.flat().map(p=>project(H,p));
     if(points.some(p=>!p.every(Number.isFinite)))return lost;
@@ -248,23 +328,34 @@ window.createRockOverlay = function(T) {
     if(now-last>=40){reliable=measure(ctx,points,normals,unit,points.length-paths[3].length,paths[0].length,paths[0].length+paths[1].length,Math.sign(paths[0][0][0]-paths[0].at(-1)[0]));last=now;}
     const visible=reliable||(!entry.paths&&!isLive&&!ref.upload);
     if(!visible)filtered=null;
-    const reveal=mode==='shape'?ease((seconds-2.1)/1.55):0;
-    const alpha=1-ease((seconds-2.4)/1.2);
+    const mist=!!mesh?.material.userData.mist;
+    const reveal=mist?Math.max(0,Math.min(1,(seconds-1.38)/3.6)):mode==='shape'?ease((seconds-2.1)/1.55):0;
+    const alpha=mist ? .68*(1-ease((seconds-1.85)/1.9)):1-ease((seconds-2.4)/1.2);
     if(visible&&(mode==='outline'||alpha>.001)){
       const path=new Path2D(),length=[0];
-      for(let i=0;i<points.length;i++){
-        const p=points[i],d=(offsets[i]||0)*unit;
-        p[0]+=d*normals[i][0];p[1]+=d*normals[i][1];
+      const locked=isLive&&farLock;
+      const profile=mesh?.name==='hill'&&window.hillProfile?.(locked?locked.key:key,locked?locked.entry:pose);
+      if(profile){
+        const transform=mode==='shape'||locked?projection():rigid;
+        const [front,rearPath]=profile;
+        points.length=0;
+        for(const pt of front)points.push(project(transform,pt));
+        for(let i=rearPath.length-2;i>=0;i--)points.push(project(transform,rearPath[i]));
+      }else{
+        for(let i=0;i<points.length;i++){
+          const p=points[i],d=(offsets[i]||0)*unit;
+          p[0]+=d*normals[i][0];p[1]+=d*normals[i][1];
+        }
+        // Round the join without moving the cave or the waterline.
+        const joint=paths[0].length-1;
+        const r=Math.min(5,Math.floor(paths[1].length/3),joint);
+        const a=points[joint-r],b=points[joint],c=points[joint+r];
+        for(let j=1;j<2*r;j++){
+          const t=j/(2*r),u=1-t;
+          points[joint-r+j]=a.map((v,k)=>u*u*v+2*t*u*b[k]+t*t*c[k]);
+        }
+        rear(ctx,points,entry,mesh,paths,rigid,ease((seconds-.12)/1.55),mode==='outline'?1:alpha);
       }
-      // Round the join without moving the cave or the waterline.
-      const joint=paths[0].length-1;
-      const r=Math.min(5,Math.floor(paths[1].length/3),joint);
-      const a=points[joint-r],b=points[joint],c=points[joint+r];
-      for(let j=1;j<2*r;j++){
-        const t=j/(2*r),u=1-t;
-        points[joint-r+j]=a.map((v,k)=>u*u*v+2*t*u*b[k]+t*t*c[k]);
-      }
-      rear(ctx,points,entry,mesh,paths,rigid,ease((seconds-.12)/1.55),mode==='outline'?1:alpha);
       for(let i=0;i<points.length;i++){
         const p=points[i];
         if(!i)path.moveTo(...p);
@@ -277,15 +368,15 @@ window.createRockOverlay = function(T) {
       ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
       ctx.setLineDash([end,length.at(-1)+4]);ctx.globalAlpha=mode==='outline'?1:alpha;
       ctx.lineWidth=Math.max(1.75,ctx.canvas.width/430);
-      ctx.shadowColor='#452a0b';ctx.shadowBlur=4;ctx.strokeStyle='#ffdc81';ctx.stroke(path);
-      ctx.lineWidth*=.38;ctx.shadowBlur=7;ctx.shadowColor='#ffe296';ctx.strokeStyle='#fff5cb';ctx.stroke(path);
+      ctx.shadowColor=mist?'#233932':'#452a0b';ctx.shadowBlur=4;ctx.strokeStyle=mist?'#b6cdc1':'#ffdc81';ctx.stroke(path);
+      ctx.lineWidth*=.38;ctx.shadowBlur=7;ctx.shadowColor=mist?'#cbded8':'#ffe296';ctx.strokeStyle=mist?'#edf6ee':'#fff5cb';ctx.stroke(path);
       if(progress>0&&progress<1){
         const k=length.findIndex(d=>d>=end);
-        ctx.fillStyle='#fff8da';ctx.beginPath();ctx.arc(...points[k],3.3,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle=mist?'#edf6ee':'#fff8da';ctx.beginPath();ctx.arc(...points[k],3.3,0,Math.PI*2);ctx.fill();
       }
       ctx.restore();
     }
     return {reliable:visible,reveal,place:placeModel};
   }
-  return {update};
+  return {update,resetLock};
 };

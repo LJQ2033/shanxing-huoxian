@@ -9,7 +9,10 @@
   <details id="elephant-controls" hidden>
     <summary>调整模型</summary>
 
-    <label>模型样式 <select id="elephant-style" aria-label="大象模型"><option value="hunyuan">混元象</option><option value="real">写实象</option><option value="cartoon">卡通象</option></select></label>
+    <label>模型样式 <select id="elephant-style" aria-label="大象模型"><option value="hill">贴山象</option><option value="real">写实象</option><option value="cartoon">卡通象</option></select></label>
+    <label>贴山动作 <select id="hill-action"><option value="idle">呼吸扇耳</option><option value="walk">原地踏步</option><option value="still">静止</option></select></label>
+    <label><input id="hill-bones" type="checkbox"> 显示贴山骨架</label>
+    <label><input id="lake-grid" type="checkbox"> 显示水面网格</label>
     <label for="elephant-yaw">左右旋转 <output id="elephant-degrees">0°</output></label>
     <input id="elephant-yaw" type="range" min="-180" max="180" step="1" value="26" disabled>
     <label for="elephant-size">缩放 <output id="elephant-size-value">100%</output></label>
@@ -36,6 +39,7 @@
   </div>
   <button id="classic" data-mode="classic" aria-pressed="false">经典显形</button>
 </div>
+<div id="ground-entry" hidden><button type="button" class="primary">扫描地面行走</button> <small role="status"></small></div>
 <div class="camera-bar"><div><strong id="guide-title"></strong><p id="guide-text">切换描边和显形，或打开相机对准电脑样片。</p></div><button class="primary" id="camera"><i data-icon="scan"></i><span>开启相机</span></button></div><p id="message" role="status" hidden></p>
 <details class="adjust" id="adjust" hidden><summary>手动微调贴合位置</summary><div><label>左右<input id="shift-x" type="range" min="-6" max="6" step=".1" value="0"></label><label>上下<input id="shift-y" type="range" min="-6" max="6" step=".1" value="0"></label><label>大小<input id="model-size" type="range" min="85" max="115" value="100"></label><button type="button" id="reset-adjust">复位</button></div></details>
 <div id="shot-info" hidden><button type="button" id="shot-prev">上一张</button><button type="button" id="shot-next">下一张</button><details><summary>机位信息</summary><small id="shot-coords"></small></details></div>
@@ -46,4 +50,4 @@
 <footer><span>山形活现 <b>·</b> 桂林山水实景导览</span><button id="credits">素材与讲解来源</button></footer></main>
 <dialog id="dialog"><div class="dialog-inner"><button id="close" aria-label="关闭" class="close">×</button><div id="dialog-body"></div></div></dialog>
 
-<style>.adjust{padding:10px 20px 14px;border-top:1px solid var(--line);font-size:14px}.adjust summary{cursor:pointer}.adjust div{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0}.adjust label{display:flex;align-items:center;gap:5px}.adjust input{width:85px;accent-color:var(--green)}.adjust button{text-decoration:underline}</style><script src="catalog.js"></script><script src="shared/load.js?v=21"></script></body></html>
+<style>.adjust{padding:10px 20px 14px;border-top:1px solid var(--line);font-size:14px}.adjust summary{cursor:pointer}.adjust div{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0}.adjust label{display:flex;align-items:center;gap:5px}.adjust input{width:85px;accent-color:var(--green)}.adjust button{text-decoration:underline}</style><script src="catalog.js"></script><script src="shared/load.js?v=hill4"></script></body></html>
