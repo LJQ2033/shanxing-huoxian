@@ -92,7 +92,7 @@ window.createElephantTrial = function (THREE, anchor, original) {
   async function loadHill(folder,withLake=false) {
     const [base,buffer]=await Promise.all([
       choices.get('hunyuan')||load('hunyuan'),
-      new THREE.FileLoader().setResponseType('arraybuffer').loadAsync(folder+'hill-morphs.bin?v=2')
+      new THREE.FileLoader().setResponseType('arraybuffer').loadAsync(folder+'hill-morphs.bin?v=4')
     ]);
     choices.set('hunyuan',base);
     const mesh=new THREE.SkinnedMesh(base.geometry.clone(),base.material);

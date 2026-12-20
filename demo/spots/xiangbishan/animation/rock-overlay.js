@@ -337,7 +337,9 @@ window.createRockOverlay = function(T) {
       const profile=mesh?.name==='hill'&&window.hillProfile?.(locked?locked.key:key,locked?locked.entry:pose);
       if(profile){
         const transform=mode==='shape'||locked?projection():rigid;
-        const [front,rearPath]=profile;
+        const lines=window.hillBodyLines?.[locked?locked.key:key];
+        const front=lines?lines[0].concat(profile[0].slice(lines[0].length)):profile[0];
+        const rearPath=lines?lines[1]:profile[1];
         points.length=0;
         for(const pt of front)points.push(project(transform,pt));
         for(let i=rearPath.length-2;i>=0;i--)points.push(project(transform,rearPath[i]));

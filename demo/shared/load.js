@@ -52,7 +52,7 @@ async function startPage(){
   if(requested&&requested!==spot.id){location.replace('./');return;}
   const screening=!!document.getElementById('clip');
   document.title=spot.name+(screening?'投屏样片':'')+' · 山形活现';
-  await Promise.all([loadScript('shared/icons.js'),loadScript(spotRoot+'content.js?v=hill4'),
+  await Promise.all([loadScript('shared/icons.js'),loadScript(spotRoot+'content.js?v=body2'),
     loadScript(spotRoot+'recognition/views.js')]);
   if(screening){
     prepareScreen();

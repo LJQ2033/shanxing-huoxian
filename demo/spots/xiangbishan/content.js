@@ -41,6 +41,6 @@ window.content.spatial={
   bind(T,anchor,classic){
     return {model:createElephantTrial(T,anchor,classic),overlay:createRockOverlay(T)};
   },
-  scripts:['cameras.js','animation/river-effects.js?v=tap1','animation/lake.js','animation/walker.js?v=hold1','animation/ground-ar.js?v=hold1','animation/hill-rig.js?v=face1','animation/elephant-trial.js?v=tap1','animation/rock-bank.js',
-    'animation/photo-poses.js','animation/outline-guides.js','animation/hill-profiles.js','animation/rock-overlay.js?v=hill4']
+  scripts:['cameras.js','animation/river-effects.js?v=tap1','animation/lake.js','animation/walker.js?v=hold1','animation/ground-ar.js?v=hold1','animation/hill-rig.js?v=face1','animation/elephant-trial.js?v=body2','animation/rock-bank.js',
+    'animation/photo-poses.js','animation/outline-guides.js','animation/hill-profiles.js','animation/hill-body-lines.js?v=body2','animation/rock-overlay.js?v=body2']
 };
