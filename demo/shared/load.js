@@ -52,7 +52,7 @@ async function startPage(){
   if(requested&&requested!==spot.id){location.replace('./');return;}
   const screening=!!document.getElementById('clip');
   document.title=spot.name+(screening?'投屏样片':'')+' · 山形活现';
-  await Promise.all([loadScript('shared/icons.js'),loadScript(spotRoot+'content.js?v=2'),
+  await Promise.all([loadScript('shared/icons.js'),loadScript(spotRoot+'content.js?v=3'),
     loadScript(spotRoot+'recognition/views.js')]);
   if(screening){
     prepareScreen();
@@ -64,12 +64,12 @@ async function startPage(){
       'tracking/tracker.js','tracking/view-matcher.js','tracking/live.js','tracking/detail-match.js'].map(loadScript));
     if(content.spatial){
       try{
-        await Promise.all(content.spatial.scripts.map(n=>loadScript(spotRoot+n)));
+        await Promise.all(content.spatial.scripts.map(n=>loadScript(spotRoot+n+'?v=2')));
       }catch{content.spatial.bind=null;}
     }
-    await loadScript('shared/app.js');
+    await loadScript('shared/app.js?v=4');
     await loadScript('tracking/photo-test.js');
-    await loadScript('shared/postcard.js');
+    await loadScript('shared/postcard.js?v=4');
   }
   document.body.hidden=false;
 }

@@ -1,8 +1,14 @@
 (() => {
 const cues=[
-  [0,'你眼前的是桂林象鼻山。'],[2.8,'先看山脚，找到江水穿过的那道石拱。'],[7.4,'石拱靠江的一侧，从山头垂下来，一直伸到水面，像不像一条正在汲水的象鼻？'],
-  [17,'再沿着树木覆盖的山脊望过去，宽阔的象背就出现了。'],[23,'鼻子和身体之间的空隙，叫做水月洞。'],[28,'江水从洞中流过，石拱和倒影合在一起，像一轮落在水上的明月。'],
-  [36.5,'这便是人们所说的象山水月。'],[41,'现在切回原景，你还能找到象鼻和象背吗？']];
+  [0,'你看，江边的这座山，像不像一头正低着头喝水的大象？'],
+  [5.81,'先找找它的长鼻子。'],
+  [8.55,'顺着山坡往下看，有一截石头，一直伸进了漓江。'],
+  [13.66,'再往上看，那条铺满绿树的山脊，就是大象宽宽的背。'],
+  [19.7,'象鼻和前腿之间，还藏着一个秘密。'],
+  [25.54,'你瞧，江水穿过的那道石拱，叫水月洞。'],
+  [31.56,'等江面静下来，半圆的洞口和水里的倒影，刚好能拼成一轮圆月。'],
+  [39.6,'这就是桂林人常说的，象山水月。']
+];
 const landmarks=[
   {label:'象鼻外侧与水面相接处',xy:[85/1280,562/720]},
   {label:'洞口另一侧石壁与水面相接处',xy:[334/1280,562/720]},
@@ -19,7 +25,7 @@ const samples = {
   cover: {file:'scene-occlusion.mp4', title:'遮挡重现', note:'遮挡从左侧扫入，第 2 至 3.5 秒覆盖整幅山体。观察形象是否在完全遮挡后隐去、画面恢复时重新出现。'},
   second: {file:'scene-second.mp4', title:'实拍对照', note:'切换到另一张同侧实拍。手机相机会自动匹配参考机位，观察镜头重新对准时的贴合效果。'}
 };
-const credits='<h2>素材与讲解来源</h2><p>投屏样片采用 S5A-0043 的摄影作品（CC BY 4.0）。机位参考图还使用了螺钉于 2003 年拍摄的象鼻山照片（CC BY-SA 3.0）。</p><a href="spots/xiangbishan/sources.txt" target="_blank" rel="noopener">摄影原作、许可与改编说明</a><p>讲解依据象山景区公开资料编写，由本地中文语音合成。</p><p>卡通象改编自 Poly by Google 的 <a href="https://poly.pizza/m/cx0-TiCjDOx" target="_blank" rel="noopener">Elephant</a>（<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>），调整了造型、配色与模型坐标。</p><a href="https://m.glljsh.com/zh" target="_blank" rel="noopener">桂林两江四湖 · 象山景区</a>';
+const credits='<h2>素材与讲解来源</h2><p>投屏样片采用 S5A-0043 的摄影作品（CC BY 4.0）。机位参考图还使用了螺钉于 2003 年拍摄的象鼻山照片（CC BY-SA 3.0）。</p><a href="spots/xiangbishan/sources.txt" target="_blank" rel="noopener">摄影原作、许可与改编说明</a><p>讲解依据象山景区公开资料编写，由阿里云百炼千问语音合成，使用苏瑶音色。</p><p>卡通象改编自 Poly by Google 的 <a href="https://poly.pizza/m/cx0-TiCjDOx" target="_blank" rel="noopener">Elephant</a>（<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>），调整了造型、配色与模型坐标。</p><a href="https://m.glljsh.com/zh" target="_blank" rel="noopener">桂林两江四湖 · 象山景区</a>';
 
 window.content={
   cues,landmarks,archMarks,paths:[archLine,ridge],hillOutline,samples,credits,

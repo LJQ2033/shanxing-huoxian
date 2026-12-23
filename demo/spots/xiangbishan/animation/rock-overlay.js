@@ -217,7 +217,7 @@ window.createRockOverlay = function(T) {
     return result;
   }
 
-  function update(ctx,ref,matrix,isLive,now,seconds,mode,mesh){
+  function update(ctx,ref,matrix,isLive,now,seconds,mode,mesh,paintLayer){
     const key=ref?.image?.split('/').pop();
     const pose=window.rockBank[key]||window.photoPoses?.[key];
     const original=pose?.paths||window.outlineGuides?.[key];
@@ -251,6 +251,7 @@ window.createRockOverlay = function(T) {
     const reveal=mode==='shape'?ease((seconds-2.1)/1.55):0;
     const alpha=1-ease((seconds-2.4)/1.2);
     if(visible&&(mode==='outline'||alpha>.001)){
+      if(paintLayer)ctx=paintLayer();
       const path=new Path2D(),length=[0];
       for(let i=0;i<points.length;i++){
         const p=points[i],d=(offsets[i]||0)*unit;

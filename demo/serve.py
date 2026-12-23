@@ -93,9 +93,9 @@ class Handler(SimpleHTTPRequestHandler):
             if not 0 < length <= MAX_BODY:
                 raise PostcardError("照片过大，请换一张照片", 413)
             self.connection.settimeout(20)
-            image = self.server.postcards.generate(json.loads(self.rfile.read(length)))
+            image, people = self.server.postcards.generate(json.loads(self.rfile.read(length)))
             kind = "image/png" if image.startswith(b"\x89PNG") else "image/jpeg" if image.startswith(b"\xff\xd8") else "image/webp"
-            output = self.send_bytes(image, kind)
+            output = self.send_bytes(image, kind, people=people)
         except (ValueError, TimeoutError, RecursionError):
             output = self.send_bytes(b'{"error":"Invalid request"}', "application/json", 400)
         except PostcardError as exc:
@@ -164,9 +164,11 @@ class Handler(SimpleHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
 
-    def send_bytes(self, data, content_type, status=200):
+    def send_bytes(self, data, content_type, status=200, *, people=None):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
+        if people is not None:
+            self.send_header("X-Postcard-People", str(people))
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()

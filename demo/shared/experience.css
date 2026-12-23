@@ -26,6 +26,10 @@ dialog.review{width:min(880px,95vw);max-height:94dvh}
 .review .review-actions button,.review .review-actions a{padding:10px 12px;font-size:14px}
 .review .ai-options{border-top:1px solid var(--line);padding-top:12px;margin:12px 0 0}
 .review .ai-options label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:600}
+.review .ai-options label+label{margin-top:6px}
+.review .ai-options select{min-width:8em}
+.review .ai-options small{display:block}
+.review #subject-note{color:#31594b}
 .review #generate{font-size:15px;background:#7f4029;color:#fff8e4;min-height:43px;border-radius:9px;width:100%;margin-top:3px}
 .review #generate:disabled{cursor:default}
 .review .review-pane small,.review #ai-status{font-size:13px;line-height:1.6;margin:7px 0}

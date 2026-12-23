@@ -5,3 +5,9 @@
 node_modules/
 dist/
 *.inspect.ndjson
+__pycache__/
+*.pyc
+
+# Local preview exports may contain photos and LAN QR codes.
+/output/AI明信片测试/
+/output/风景导览测试/

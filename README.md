@@ -8,6 +8,8 @@
 
 ## 导览模式
 
+首页的[风景导览](http://127.0.0.1:8173/scenery.html)提供桂林缩景总览和[象鼻山三维验证版](http://127.0.0.1:8173/scenery.html?spot=xiangbishan)。支持环绕与飞行，可在帧率面板选择画质。场景由程序生成，依据景点照片进行艺术化建模。九马画山暂时只在总览上标记，原有 AR 体验可继续使用。详见[手机测试步骤](demo/测试说明.md#风景导览)。
+
 两个景点都支持原景、描边和 2D 绘卷。象鼻山的「3D 显形」可在画面左上切换混元象、写实象和卡通象，「经典显形」保留早期造型。九马画山的「3D 浮雕」沿用原有立体马群。横屏和普通取景共用当前模式。
 
 - [象鼻山绘卷](http://127.0.0.1:8173/guide.html?spot=xiangbishan&mode=shape) · [侧看水月洞的 3D 大象](http://127.0.0.1:8173/guide.html?spot=xiangbishan&mode=spatial&reference=side)
@@ -19,6 +21,7 @@
 
 - `demo/index.html` 是景点首页，`guide.html` 是共享的导览页，`screen.html` 用于电脑投屏。
 - `demo/catalog.js` 登记景点和测试坐标。`resolveSpot({latitude, longitude, accuracy})` 接受 WGS84 经纬度和以米计的精度，返回一个景点或 null。可在这里接入景区查询服务。
+- `demo/scenery.html` 为三维地图页面。`demo/scenery/` 目录包含相机、渲染、地形、总览与操作界面。`demo/spots/xiangbishan/scenery/` 保存象鼻山场景代码和横竖屏预览，独立于相机识别、AR 模型和明信片。
 - `demo/shared/` 管理页面、相机、明信片和通用视觉样式。`demo/tracking/` 管理轻量跟踪、增强匹配和照片标注。`vendor/` 包含第三方库与许可。
 - 两个景点分别放在 [象鼻山](demo/spots/xiangbishan) 和 [九马画山](demo/spots/jiumahuashan)。新增景点时复制一份完整的景点目录，修改配置和资源，并在 catalog.js 登记。
 

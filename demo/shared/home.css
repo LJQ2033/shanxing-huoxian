@@ -3,6 +3,10 @@
 .river main{padding-block:clamp(42px,5vw,78px)}
 .river h1{font:600 clamp(38px,4.8vw,68px)/1.24 var(--serif);letter-spacing:.04em;margin:16px 0 30px}
 .river .primary{padding:14px 24px;border-radius:40px}
+.home-actions,.tour-link{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tour-link{background:#fcfbf1ec;color:var(--green);border:1px solid #658274;text-decoration:none;gap:8px;padding:13px 23px;border-radius:40px;font-weight:600;transition:background .2s}
+.tour-link:hover{background:#fff}
+@media(max-width:440px){.home-actions{gap:8px}.home-actions .primary,.tour-link{padding-inline:14px;font-size:14px}}
 #location-note{font-size:14px;margin:14px 0 0;color:#354f42}
 .destinations h2{font:600 28px var(--serif);letter-spacing:.06em;margin:32px 0 18px}
 #spot-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}

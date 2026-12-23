@@ -47,20 +47,23 @@ $('phone').onclick=async()=>{
 };
 $('credits').onclick=()=>openPanel(content.credits);
 const voice=$('audio'),cues=content.cues;
-voice.src=spotRoot+'audio/story.mp3';
 $('transcript').onclick=()=>openPanel('<h2>'+spot.title+'</h2><p>'+cues.slice(0,4).map(c=>c[1]).join('')+'</p><p>'+cues.slice(4).map(c=>c[1]).join('')+'</p>');
 const wave=$('wave');
 for(let i=0;i<44;i++){const b=document.createElement('b');b.style.height=(5+Math.abs(Math.sin(i*.73)*Math.cos(i*.18))*23)+'px';wave.append(b);}
 const clock=s=>Math.floor(s/60).toString().padStart(2,'0')+':'+Math.floor(s%60).toString().padStart(2,'0');
 function audioUI(){
-  const t=voice.currentTime, dur=voice.duration||48.75;
+  const t=voice.currentTime,dur=Number.isFinite(voice.duration)?voice.duration:0;
+  const progress=dur?t/dur:0;
   $('play').innerHTML=icon(voice.paused?'play':'pause');$('play').setAttribute('aria-label',voice.paused?'播放讲解':'暂停讲解');
   $('view-audio').textContent=voice.paused?'听讲解':'暂停讲解';
-  $('elapsed').textContent=clock(t);$('duration').textContent=clock(Math.round(dur));$('seek').value=100*t/dur;
-  Array.from(wave.children).forEach((el,i)=>el.classList.toggle('on',i/44<t/dur));
+  $('elapsed').textContent=clock(t);$('duration').textContent=dur?clock(Math.round(dur)):'--:--';
+  $('seek').disabled=!dur;$('seek').value=100*progress;
+  Array.from(wave.children).forEach((el,i)=>el.classList.toggle('on',i/44<progress));
   $('subtitles').hidden=voice.paused;$('subtitles').textContent=cues.filter(c=>c[0]<=t).at(-1)[1];
 }
-['timeupdate','play','pause','ended','loadedmetadata'].forEach(evt=>voice.addEventListener(evt,audioUI));
+['timeupdate','play','pause','ended','loadedmetadata','durationchange','seeked'].forEach(evt=>voice.addEventListener(evt,audioUI));
+voice.src=spotRoot+'audio/story.mp3?v=2';
+audioUI();
 $('play').onclick=()=>{if(voice.paused)voice.play().catch(()=>message('讲解播放失败，请重新点击播放。'));else voice.pause();};
 $('view-audio').onclick=()=>$('play').click();
 $('seek').oninput=e=>{if(Number.isFinite(voice.duration))voice.currentTime=voice.duration*e.target.value/100;};
@@ -320,7 +323,23 @@ function applyPose(m,w,h,aspect){
 }
 const oriented=document.createElement('canvas');
 const orientedCtx=oriented.getContext('2d',{alpha:false});
-let previousCameraGeometry='',hasFrame=false;
+// Keep the exact, oriented camera exposure in #base. Allocate the transparent
+// tracing layer only when the live contour actually draws a stroke.
+let traceLayer;
+function inkContext(){
+  if(!traceLayer){
+    traceLayer=document.createElement('canvas');
+    traceLayer.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+    traceLayer.setAttribute('aria-hidden','true');
+    base.after(traceLayer);
+  }
+  if(traceLayer.width!==base.width)traceLayer.width=base.width;
+  if(traceLayer.height!==base.height)traceLayer.height=base.height;
+  const ctx=traceLayer.getContext('2d');
+  ctx.clearRect(0,0,base.width,base.height);
+  return ctx;
+}
+let previousCameraGeometry='',hasFrame=false,framePose=null;
 function cameraSource(){
   const w=feed.videoWidth,h=feed.videoHeight;
   // A portrait-locked physical sensor frame needs the opposite rotation to the
@@ -346,6 +365,7 @@ function draw(t){
   if(!sw||!sh)return;
   const region=fit(w,h,sw,sh);
   sceneCtx.drawImage(source,region.x,region.y,sw*region.scale,sh*region.scale);
+  let hasInk=false;
   let matrix=[sw*region.scale,0,region.x,0,sh*region.scale,region.y,0,0,1];
   if(live){
     const geometry=[sw,sh,source===oriented].join('/');
@@ -364,6 +384,10 @@ function draw(t){
   const replay=!live&&activeReference.replay;
   const detected=replay?(source===sample&&img.complete&&img.naturalWidth?motionPose(activeReference,source,t,matrix):null):matrix;
   if(replay&&detected)matrix=detected;
+  // Store the calibration with this exposure, including in original view.
+  // An unmatched camera frame must never inherit the sample's direction.
+  framePose=live?(locked&&pose?matrix:null):!detected?null:
+    activeReference.transform?composeHomographies(matrix,activeReference.transform):matrix;
   if(renderer){
     const ref=live?resolveView(liveReferenceName):activeReference;
     const key=ref?.image?.split('/').pop();
@@ -371,7 +395,7 @@ function draw(t){
     const spatial=mode==='spatial'&&!!spatialModel;
     const art=mode==='shape';
     const seconds=reduceMotion.matches?5:(t-start)/1000;
-    anchor.visible=mode!=='original'&&(live?locked:!replay||!!detected);
+    anchor.visible=mode!=='original'&&!!framePose;
     painting.plane.visible=false;
     if(window.shotGeometry){
       $('shot-info').hidden=live;
@@ -384,11 +408,12 @@ function draw(t){
       }
     }
     if(anchor.visible){
-      const canonical=!live&&ref?.transform?composeHomographies(matrix,ref.transform):matrix;
+      const canonical=framePose;
       // Edge measurements always use the unpainted frame. The 2D plate and
       // the 3D model own separate transforms, never two simultaneous meshes.
       const trace=rockOverlay && entry && (mode==='outline'||spatial||(art&&seconds<3.65))
-        ?rockOverlay.update(sceneCtx,ref,matrix,live,t,seconds,mode==='outline'?'outline':'shape',spatial?spatialModel.mesh:null):null;
+        ?rockOverlay.update(sceneCtx,ref,matrix,live,t,seconds,mode==='outline'?'outline':'shape',
+          spatial?spatialModel.mesh:null,()=>{hasInk=true;return inkContext()}):null;
       spatialModel?.update(mode,trace);
       let legacy='original';
       if(spatial){
@@ -411,6 +436,7 @@ function draw(t){
     }
     renderer.render(world,cam);
   }
+  if(traceLayer&&traceLayer.hidden===hasInk)traceLayer.hidden=!hasInk;
   hasFrame=true;
 }
 requestAnimationFrame(draw);

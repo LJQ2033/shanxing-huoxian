@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+ <meta name="theme-color" content="#1b423b">
+ <title>桂林山水 · 风景导览</title>
+ <link rel="icon" href="shared/mark.svg">
+ <script>
+   // Request only the first view's poster, ahead of the renderer and scene scripts.
+   (()=>{
+     const detail=new URLSearchParams(location.search).get('spot')==='xiangbishan';
+     const tall=matchMedia('(orientation:portrait)').matches;
+     const poster=(detail?'spots/xiangbishan/scenery/':'scenery/')+(tall?'portrait':detail?'preview':'overview')+'.webp'+(detail?'?v=2':'');
+     const preload=document.createElement('link');
+     preload.rel='preload';preload.as='image';preload.href=poster;preload.setAttribute('fetchpriority','high');
+     document.head.appendChild(preload);
+     document.documentElement.style.setProperty('--poster','url("'+preload.href+'")');
+   })();
+ </script>
+ <link rel="stylesheet" href="scenery/map.css">
+ <script defer fetchpriority="low" src="vendor/three.min.js"></script>
+ <script defer src="scenery/terrain.js"></script>
+ <script defer src="scenery/foliage.js"></script>
+ <script defer src="scenery/render.js?v=2"></script>
+ <script defer src="scenery/overview.js"></script>
+ <script defer src="spots/xiangbishan/scenery/landscape.js?v=2"></script>
+ <script defer src="scenery/camera.js?v=2"></script>
+ <script defer src="scenery/app.js"></script>
+</head>
+<body>
+ <main id="map">
+   <canvas id="view" aria-label="三维景区地图，拖动旋转视角，双指缩放或平移" tabindex="0"></canvas>
+   <div id="labels"></div>
+   <div id="cover"><div><span class="spinner"></span><span id="loading">正在展开山水画卷…</span><a id="exit" href="./" hidden>返回首页</a></div></div>
+   <header>
+     <a class="round" id="back" href="./" aria-label="返回首页" data-icon="back"></a>
+     <div class="title"><div id="region">山形活现 · 风景导览</div><h1 id="heading">桂林山水</h1><span id="seal">缩景</span></div>
+   </header>
+   <aside id="tools">
+     <button id="perf" aria-label="帧率、加载耗时与画质"><i></i><span id="fps">--</span> FPS</button>
+     <button id="share" class="round" data-icon="phone" aria-label="手机扫码体验"></button>
+     <button id="help" class="round" data-icon="help" aria-label="操作说明"></button>
+     <button id="full" class="round" data-icon="full" aria-label="切换全屏"></button>
+   </aside>
+   <aside id="side">
+     <button class="compass" id="north" aria-label="视角朝北">
+      <span><b>N</b><svg viewBox="0 0 40 40"><path fill="#bb5837" d="M20 4 27 23 20 20 13 23Z"/><path fill="#28534a" d="M20 36 27 23 20 20 13 23Z"/></svg></span>
+     </button>
+     <div class="zoom">
+       <button id="plus" aria-label="放大" data-icon="plus"></button>
+       <button id="minus" aria-label="缩小" data-icon="minus"></button>
+     </div>
+     <button class="round" id="reset" aria-label="回到全景" data-icon="center"></button>
+   </aside>
+   <div id="flight" hidden>
+    <div id="stick" role="group" aria-label="拖动控制飞行方向"><div id="knob"></div></div>
+    <div id="lift"><button data-icon="up" id="up" aria-label="升高"></button><button data-icon="down" id="down" aria-label="降低"></button></div>
+   </div>
+   <div id="tip" role="status" hidden></div>
+   <nav id="dock" aria-label="游览方式">
+     <button id="orbit" aria-pressed="true"><i data-icon="orbit"></i>环绕</button>
+     <button id="fly" aria-pressed="false"><i data-icon="fly"></i>飞行</button>
+     <span class="split"></span>
+     <button id="enter">进入象鼻山<i data-icon="arrow"></i></button>
+     <button id="views" hidden><i data-icon="mountain"></i>观景点<i data-icon="up"></i></button>
+     <a id="ar" href="guide.html?spot=xiangbishan&amp;mode=outline" hidden aria-label="进入象鼻山实景导览"><i data-icon="scan"></i>AR</a>
+   </nav>
+   <div id="picker" hidden></div>
+   <div class="signature">艺术缩景 · 非实景导航</div>
+   <div id="fade"></div>
+   <dialog id="sheet">
+     <button class="round" id="close" data-icon="close" aria-label="关闭"></button>
+     <div id="info"></div>
+   </dialog>
+ </main>
+ <script>
+ if(new URLSearchParams(location.search).get('spot')==='xiangbishan'){
+   document.body.className='detail';
+   document.getElementById('heading').textContent='象鼻山';
+   document.getElementById('region').textContent='风景导览 · 桂林市区';
+ }
+ </script>
+</body>
+</html>
